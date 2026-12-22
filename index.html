@@ -36,6 +36,9 @@ body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-seri
 .an-st{font-size:13px;color:var(--gris);min-height:1.4em;margin-top:8px}
 .an-st.err{color:#B91C1C}
 .an-vista{position:relative;background:linear-gradient(#F1F5F9,#fff)}
+/* ПК: настройки в две колонки; в странице вид = высота экрана и едет за прокруткой */
+@media(min-width:821px){body.en-pagina .an{min-height:0}body.en-pagina .an-vista{height:var(--vvh,100vh);align-self:start;will-change:transform}}
+@media(min-width:1060px){.an{grid-template-columns:minmax(560px,46%) 1fr}.an-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 22px}}
 .an-vista canvas{display:block;width:100%;height:100%}
 .an-titulo{position:absolute;left:18px;top:14px;pointer-events:none}
 .an-titulo b{display:block;font-size:20px}
@@ -52,8 +55,10 @@ body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-seri
   <h1>Generador de modelos anatómicos 3D</h1>
   <p class="an-sub">Elige una estructura, ajusta el tamaño y el corte, y descarga el STL o 3MF para tu impresora.</p>
 
+  <div class="an-cols"><div class="an-col">
   <div class="an-sec"><h2>Estructura</h2><div id="cat"></div></div>
 
+  </div><div class="an-col">
   <div class="an-sec"><h2>Tamaño</h2>
    <div class="an-seg" id="esc">
     <button data-e="25">25 %</button><button data-e="50" aria-pressed="true">50 %</button><button data-e="75">75 %</button><button data-e="100">Tamaño real</button>
@@ -97,6 +102,7 @@ body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-seri
    <div class="an-st" id="st"></div>
   </div>
 
+  </div></div>
   <p class="an-pie">Modelos: BodyParts3D, © The Database Center for Life Science, licencia CC BY 4.0, suavizados y adaptados para impresión por EXPERTOS3D. Herramienta educativa: no sirve para diagnóstico ni planificación quirúrgica.</p>
  </aside>
  <main class="an-vista" id="vista">
@@ -202,7 +208,9 @@ const pl=new T.Mesh(new T.PlaneGeometry(CAMA[0],CAMA[1]),new T.MeshBasicMaterial
 const gr=new T.GridHelper(CAMA[0],11,0x94A3B8,0xCBD5E1);gr.rotation.x=Math.PI/2;gr.position.z=.05;cama.add(gr);
 escena.add(cama);
 grupo=new T.Group(); escena.add(grupo);
-function tam(){const r=vista.getBoundingClientRect();ren.setSize(r.width,r.height,false);cam.aspect=r.width/r.height;cam.updateProjectionMatrix();}
+let aspEnc=0;
+function tam(){const r=vista.getBoundingClientRect();if(!r.width||!r.height)return;ren.setSize(r.width,r.height,false);cam.aspect=r.width/r.height;cam.updateProjectionMatrix();
+  if(aspEnc&&Math.abs(cam.aspect/aspEnc-1)>.08&&grupo.children.length)encuadrar();}
 new ResizeObserver(tam).observe(vista); tam();
 (function bucle(){orb.update();ren.render(escena,cam);requestAnimationFrame(bucle);})();
 
@@ -292,7 +300,7 @@ let cola=Promise.resolve(); const pintar=()=>cola=cola.then(pintar0,pintar0);
 async function pintar0(){
   if(!S.slug) return; st("Calculando…"); limpiar();
   try{
-    const {P,f,n,sueltas}=await calcular(); const sv=!!sueltas; piezas=P; 
+    const {P,f,n,sueltas}=await calcular(); const sv=!!sueltas; piezas=P;
     grupo.clear();
     let vol=0,mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
     for(const {m,color} of P){const g=m.getMesh(),geo=new T.BufferGeometry();
@@ -318,7 +326,8 @@ async function pintar0(){
   }catch(e){st(e.message||"No se pudo calcular el modelo.",true);}
 }
 function encuadrar(){const b=new T.Box3().setFromObject(grupo),s=b.getSize(new T.Vector3()),r=Math.max(s.x,s.y,s.z,80);
-  orb.target.copy(b.getCenter(new T.Vector3())); cam.position.set(orb.target.x+r*.9,orb.target.y-r*1.5,orb.target.z+r*.9);}
+  orb.target.copy(b.getCenter(new T.Vector3())); cam.position.set(orb.target.x+r*.9,orb.target.y-r*1.5,orb.target.z+r*.9);
+  {const k=Math.max(1,1.2/Math.max(cam.aspect,.3));if(k>1)cam.position.sub(orb.target).multiplyScalar(k).add(orb.target);aspEnc=cam.aspect;}} // visor estrecho: alejar la cámara
 
 // ---- controles ----
 const marcar=(cont,attr,val)=>$$(cont+" button").forEach(b=>b.setAttribute("aria-pressed",b.dataset[attr]===String(val)));

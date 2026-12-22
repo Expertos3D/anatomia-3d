@@ -38,6 +38,9 @@ textarea{width:100%;min-height:64px;padding:7px;border:1px solid var(--linea);bo
 .an-st{font-size:13px;color:var(--gris);min-height:1.4em;margin-top:8px}
 .an-st.err{color:#B91C1C}
 .an-vista{position:relative;background:linear-gradient(#F1F5F9,#fff)}
+/* ПК: настройки в две колонки; в странице вид = высота экрана и едет за прокруткой */
+@media(min-width:821px){body.en-pagina .an{min-height:0}body.en-pagina .an-vista{height:var(--vvh,100vh);align-self:start;will-change:transform}}
+@media(min-width:1060px){.an{grid-template-columns:minmax(560px,46%) 1fr}.an-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 22px}}
 .an-vista canvas{display:block;width:100%;height:100%}
 .an-titulo{position:absolute;left:18px;top:14px;pointer-events:none}
 .an-titulo b{display:block;font-size:20px}
@@ -54,6 +57,7 @@ textarea{width:100%;min-height:64px;padding:7px;border:1px solid var(--linea);bo
   <h1>Generador de modelos de biología 3D</h1>
   <p class="an-sub">Modelos didácticos generados por código: elige uno, ajusta los parámetros y descarga el STL o el 3MF (con cada parte en su color).</p>
 
+  <div class="an-cols"><div class="an-col">
   <div class="an-sec"><h2>Modelo</h2>
    <div class="an-seg" id="mod">
     <button data-m="adn" aria-pressed="true">ADN</button><button data-m="virus">Virus</button><button data-m="animal">Célula animal</button><button data-m="vegetal">Célula vegetal</button>
@@ -79,6 +83,7 @@ textarea{width:100%;min-height:64px;padding:7px;border:1px solid var(--linea);bo
    <p class="an-mini">Se quita un octante para ver el interior; los orgánulos asoman 0,8 mm sobre los cortes, así se distinguen también en una impresión de un solo color.</p>
   </div>
 
+  </div><div class="an-col">
   <div class="an-sec"><h2>Base</h2>
    <div class="an-seg" id="base"><button data-b="no" aria-pressed="true">Sin base</button><button data-b="placa">Base con nombre</button></div>
    <div id="basecfg" hidden>
@@ -94,6 +99,7 @@ textarea{width:100%;min-height:64px;padding:7px;border:1px solid var(--linea);bo
    <div class="an-st" id="st"></div>
   </div>
 
+  </div></div>
   <p class="an-pie">Modelos esquemáticos generados por EXPERTOS3D, proporciones aproximadas y simplificadas para la enseñanza y la impresión 3D.</p>
  </aside>
  <main class="an-vista" id="vista">
@@ -320,10 +326,13 @@ const l2=new T.DirectionalLight(0xffffff,.8);l2.position.set(-300,200,150);escen
 const cama=new T.Group();cama.add(new T.Mesh(new T.PlaneGeometry(CAMA[0],CAMA[1]),new T.MeshBasicMaterial({color:0xE2E8F0,transparent:true,opacity:.6})));
 const gr=new T.GridHelper(CAMA[0],11,0x94A3B8,0xCBD5E1);gr.rotation.x=Math.PI/2;gr.position.z=.05;cama.add(gr);escena.add(cama);
 const grupo=new T.Group();escena.add(grupo);
-function tam(){const r=vista.getBoundingClientRect();ren.setSize(r.width,r.height,false);cam.aspect=r.width/r.height;cam.updateProjectionMatrix();}
+let aspEnc=0;
+function tam(){const r=vista.getBoundingClientRect();if(!r.width||!r.height)return;ren.setSize(r.width,r.height,false);cam.aspect=r.width/r.height;cam.updateProjectionMatrix();
+  if(aspEnc&&Math.abs(cam.aspect/aspEnc-1)>.08&&grupo.children.length)encuadrar();}
 new ResizeObserver(tam).observe(vista);tam();(function bucle(){orb.update();ren.render(escena,cam);requestAnimationFrame(bucle);})();
 function encuadrar(){const b=new T.Box3().setFromObject(grupo),s=b.getSize(new T.Vector3()),r=Math.max(s.x,s.y,s.z,60);
-  orb.target.set(0,0,s.z/2);cam.position.set(r*1.15,-r*1.7,r*1.15+s.z/2);}
+  orb.target.set(0,0,s.z/2);cam.position.set(r*1.15,-r*1.7,r*1.15+s.z/2);
+  {const k=Math.max(1,1.2/Math.max(cam.aspect,.3));if(k>1)cam.position.sub(orb.target).multiplyScalar(k).add(orb.target);aspEnc=cam.aspect;}} // visor estrecho: alejar la cámara
 
 // ================= cálculo =================
 let piezas=[];
