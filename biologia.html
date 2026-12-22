@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generador de modelos de biología 3D · EXPERTOS3D</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--azul:#2563EB;--tinta:#0F172A;--gris:#64748B;--linea:#E2E8F0;--fondo:#F8FAFC}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tinta);background:#fff}
+.an{display:grid;grid-template-columns:330px 1fr;min-height:100vh}
+.an-panel{border-right:1px solid var(--linea);padding:18px 18px 28px;overflow-y:auto;max-height:100vh;background:var(--fondo)}
+.an-panel h1{font-size:19px;margin:0 0 4px}
+.an-nav{display:flex;gap:6px;margin:0 0 12px;font-size:13px}
+.an-nav a{padding:4px 10px;border:1px solid var(--linea);border-radius:999px;color:var(--tinta);text-decoration:none;background:#fff}
+.an-nav a[aria-current=page]{background:var(--tinta);border-color:var(--tinta);color:#fff}
+.an-sub{color:var(--gris);font-size:13px;margin:0 0 16px}
+.an-sec{margin:0 0 18px}
+.an-sec>h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--gris);margin:0 0 8px}
+.an-seg{display:flex;flex-wrap:wrap;gap:6px}
+.an-seg button{border:1px solid var(--linea);background:#fff;border-radius:8px;padding:6px 9px;font:inherit;font-size:13px;cursor:pointer;color:var(--tinta)}
+.an-seg button[aria-pressed=true]{background:var(--azul);border-color:var(--azul);color:#fff}
+.an-fila{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px}
+.an-fila input[type=number]{width:84px;padding:5px 7px;border:1px solid var(--linea);border-radius:8px;font:inherit}
+.an-fila input[type=text]{flex:1;padding:5px 7px;border:1px solid var(--linea);border-radius:8px;font:inherit}
+textarea{width:100%;min-height:64px;padding:7px;border:1px solid var(--linea);border-radius:8px;font:13px/1.4 ui-monospace,Menlo,monospace;text-transform:uppercase;resize:vertical}
+.an-mini{font-size:12px;color:var(--gris);margin-top:4px;word-break:break-all}
+.an-info{background:#fff;border:1px solid var(--linea);border-radius:10px;padding:10px 12px;font-size:14px}
+.an-aviso{color:#B45309;font-size:13px;margin-top:6px}
+.an-ley{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;margin-top:8px}
+.an-ley span{display:inline-flex;align-items:center;gap:5px}
+.an-ley i{width:12px;height:12px;border-radius:3px;display:inline-block;border:1px solid rgba(0,0,0,.15)}
+.an-btns{display:flex;gap:8px}
+.an-btns button{flex:1;border:0;border-radius:10px;padding:11px;font:inherit;font-weight:600;cursor:pointer;background:var(--azul);color:#fff}
+.an-btns button.sec{background:#fff;color:var(--azul);border:1px solid var(--azul)}
+.an-btns button:disabled{opacity:.5;cursor:default}
+.an-st{font-size:13px;color:var(--gris);min-height:1.4em;margin-top:8px}
+.an-st.err{color:#B91C1C}
+.an-vista{position:relative;background:linear-gradient(#F1F5F9,#fff)}
+.an-vista canvas{display:block;width:100%;height:100%}
+.an-titulo{position:absolute;left:18px;top:14px;pointer-events:none}
+.an-titulo b{display:block;font-size:20px}
+.an-titulo i{color:var(--gris)}
+.an-pie{font-size:12px;color:var(--gris);margin-top:18px}
+[hidden]{display:none!important}
+@media(max-width:820px){.an{grid-template-columns:1fr;grid-template-rows:auto 1fr}.an-vista{order:-1;position:sticky;top:0;z-index:2;height:44vh;border-bottom:1px solid var(--linea)}.an-panel{max-height:none;border-right:0}.an-titulo{top:8px}.an-titulo b{font-size:16px}}
+</style>
+</head>
+<body>
+<div class="an">
+ <aside class="an-panel">
+  <nav class="an-nav"><a href="index.html">Anatomía</a><a href="biologia.html" aria-current="page">Biología</a></nav>
+  <h1>Generador de modelos de biología 3D</h1>
+  <p class="an-sub">Modelos didácticos generados por código: elige uno, ajusta los parámetros y descarga el STL o el 3MF (con cada parte en su color).</p>
+
+  <div class="an-sec"><h2>Modelo</h2>
+   <div class="an-seg" id="mod">
+    <button data-m="adn" aria-pressed="true">ADN</button><button data-m="virus">Virus</button><button data-m="animal">Célula animal</button><button data-m="vegetal">Célula vegetal</button>
+   </div>
+  </div>
+
+  <div class="an-sec" data-de="adn"><h2>Secuencia (5'→3')</h2>
+   <textarea id="seq" spellcheck="false">ATGCGTACGTTAGCCATGAC</textarea>
+   <div class="an-mini" id="seqinfo"></div>
+   <div class="an-fila">Diámetro de la hélice <input type="number" id="adn-d" min="15" max="60" value="30"> mm</div>
+  </div>
+
+  <div class="an-sec" data-de="virus"><h2>Cápside</h2>
+   <div class="an-seg" id="vt"><button data-t="1">T = 1</button><button data-t="3" aria-pressed="true">T = 3</button><button data-t="4">T = 4</button><button data-t="9">T = 9</button></div>
+   <div class="an-mini" id="vtinfo"></div>
+   <div class="an-fila">Diámetro <input type="number" id="vir-d" min="30" max="160" value="70"> mm</div>
+   <div class="an-seg" style="margin-top:8px" id="vesp"><button data-e="si" aria-pressed="true">Con espículas</button><button data-e="no">Sin espículas</button></div>
+   <div class="an-seg" style="margin-top:8px" id="vcor"><button data-c="no" aria-pressed="true">Entero</button><button data-c="abajo">Mitad, corte abajo</button><button data-c="arriba">Mitad, corte arriba</button></div>
+  </div>
+
+  <div class="an-sec" data-de="animal vegetal"><h2>Tamaño</h2>
+   <div class="an-fila">Lado más largo <input type="number" id="cel-d" min="40" max="200" value="90"> mm</div>
+   <p class="an-mini">Se quita un octante para ver el interior; los orgánulos asoman 0,8 mm sobre los cortes, así se distinguen también en una impresión de un solo color.</p>
+  </div>
+
+  <div class="an-sec"><h2>Base</h2>
+   <div class="an-seg" id="base"><button data-b="no" aria-pressed="true">Sin base</button><button data-b="placa">Base con nombre</button></div>
+   <div id="basecfg" hidden>
+    <div class="an-fila">Texto <input type="text" id="txt" maxlength="40"></div>
+    <label class="an-fila"><input type="checkbox" id="det" checked> Segunda línea:</label><div class="an-mini" id="detv"></div>
+   </div>
+  </div>
+
+  <div class="an-sec"><div class="an-info" id="info">Cargando…</div><div class="an-ley" id="ley"></div></div>
+
+  <div class="an-sec">
+   <div class="an-btns"><button id="bstl" disabled>Descargar STL</button><button id="b3mf" class="sec" disabled>3MF en color</button></div>
+   <div class="an-st" id="st"></div>
+  </div>
+
+  <p class="an-pie">Modelos esquemáticos generados por EXPERTOS3D, proporciones aproximadas y simplificadas para la enseñanza y la impresión 3D.</p>
+ </aside>
+ <main class="an-vista" id="vista">
+  <div class="an-titulo"><b id="tnom"></b><i id="tlat"></i></div>
+ </main>
+</div>
+
+<script src="archivos.js"></script>
+<script type="module">
+const CDN="https://cdn.jsdelivr.net/npm/",V3="three@0.187.0",VM="manifold-3d@4.0.0";
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const st=(t,e)=>{const x=$("#st");x.textContent=t||"";x.className="an-st"+(e?" err":"");};
+const nf=(x,d=0)=>(+x).toLocaleString("es-ES",{maximumFractionDigits:d,minimumFractionDigits:d});
+const CAMA=[220,220,250], D2R=Math.PI/180, REL=.8;
+const S={mod:"adn",seq:"ATGCGTACGTTAGCCATGAC",adnD:30,T:3,virD:70,esp:"si",vcor:"no",celD:90,base:"no",txt:null,det:true};
+const NOM={adn:{es:"ADN",la:"Ácido desoxirribonucleico (forma B)"},virus:{es:"Virus icosaédrico",la:"Cápside icosaédrica"},
+  animal:{es:"Célula animal",la:"Cellula animalis"},vegetal:{es:"Célula vegetal",la:"Cellula plantae"}};
+const B={grosor:3,margen:6,radio:4,relieve:.8,hundir:1,hundirPlano:.4,letraMax:8,letraMin:4,detMin:3.5};
+
+// ---- librerías ----
+const [T,oc,mm]=await Promise.all([import(CDN+V3+"/+esm"),import(CDN+V3+"/examples/jsm/controls/OrbitControls.js/+esm"),import(CDN+VM+"/manifold.js")]);
+const W=await mm.default({locateFile:()=>CDN+VM+"/manifold.wasm"}); W.setup(); const MF=W.Manifold;
+// Memoria WASM: todo sólido creado en un cálculo se apunta en «vivos» y se borra al empezar el siguiente
+let vivos=[]; const reg=x=>{if(Array.isArray(x))x.forEach(reg);else if(x&&x.delete)vivos.push(x);return x;};
+const envolver=(o,ns)=>ns.forEach(n=>{const f=o[n];if(typeof f==="function")o[n]=function(...a){return reg(f.apply(this,a));};});
+{const c=MF.cube([1,1,1]),q=new W.CrossSection([[[0,0],[1,0],[0,1]]],"Positive");
+ envolver(Object.getPrototypeOf(c),["translate","rotate","scale","mirror","add","subtract","intersect","trimByPlane","simplify","transform"]);
+ envolver(Object.getPrototypeOf(q),["translate","extrude","add"]); c.delete(); q.delete();}
+envolver(MF,["cube","sphere","cylinder","union","hull","ofMesh"]); envolver(W.CrossSection,["union"]);
+const limpiar=()=>{for(const x of vivos){try{x.delete();}catch(e){}}vivos=[];};
+const nuevo=(v,t)=>{const m=reg(new MF(new W.Mesh({numProp:3,vertProperties:new Float32Array(v),triVerts:new Uint32Array(t)})));if(m.status()!=="NoError")throw Error("Malla no válida: "+m.status());return m;};
+const unir=L=>{L=L.filter(Boolean);return L.length?(L.length>1?MF.union(L):L[0]):null;};
+const caja=(x0,y0,z0,x1,y1,z1)=>MF.cube([x1-x0,y1-y0,z1-z0]).translate([x0,y0,z0]);
+
+// ---- utilidades geométricas ----
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add3=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const len=a=>Math.hypot(a[0],a[1],a[2]),unit=a=>mul(a,1/len(a));
+// cilindro del punto p al q (radio r1 en p, r2 en q)
+function barra(p,q,r1,r2=r1,seg=18,giro=0){const d=sub(q,p),L=len(d);
+  return MF.cylinder(L,r1,r2,seg).rotate([0,0,giro]).rotate([0,Math.acos(Math.max(-1,Math.min(1,d[2]/L)))/D2R,Math.atan2(d[1],d[0])/D2R]).translate(p);}
+const capsula=(p,q,r,seg=20)=>MF.hull([MF.sphere(r,seg).translate(p),MF.sphere(r,seg).translate(q)]);
+// tubo a lo largo de una polilínea (malla directa, tapas planas)
+function tubo(P,r,seg=14){const v=[],t=[],n=P.length;let N0=null;
+  for(let i=0;i<n;i++){const Tg=unit(sub(P[Math.min(i+1,n-1)],P[Math.max(i-1,0)]));
+    let N=N0?sub(N0,mul(Tg,dot(N0,Tg))):(Math.abs(Tg[2])<.9?cross(Tg,[0,0,1]):cross(Tg,[1,0,0]));N=unit(N);N0=N;const Bn=cross(Tg,N);
+    for(let j=0;j<seg;j++){const a=j/seg*2*Math.PI;v.push(...add3(P[i],add3(mul(N,r*Math.cos(a)),mul(Bn,r*Math.sin(a)))));}}
+  for(let i=0;i<n-1;i++)for(let j=0;j<seg;j++){const a=i*seg+j,b=i*seg+(j+1)%seg,c=(i+1)*seg+(j+1)%seg,d=(i+1)*seg+j;t.push(a,b,c,a,c,d);}
+  const c0=v.length/3;v.push(...P[0]);const c1=v.length/3;v.push(...P[n-1]);
+  for(let j=0;j<seg;j++){t.push(c0,(j+1)%seg,j);t.push(c1,(n-1)*seg+j,(n-1)*seg+(j+1)%seg);}
+  return nuevo(v,t);}
+// pseudoaleatorio con semilla (los modelos salen siempre iguales)
+function azar(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+// ================= ADN (forma B) =================
+// medidas reales en nm: radio de los fosfatos ~1,0; 0,338 nm por par; 10,5 pares por vuelta (34,3°); surco menor ~155°
+const COL_BASE={A:"#E11D48",T:"#F59E0B",G:"#16A34A",C:"#2563EB"},NOM_BASE={A:"Adenina",T:"Timina",G:"Guanina",C:"Citosina"},COMP={A:"T",T:"A",G:"C",C:"G"};
+function limpiaSeq(s){return (s||"").toUpperCase().replace(/[^ACGT]/g,"").slice(0,60);}
+function adn(){
+  const seq=S.seq,n=seq.length,k=S.adnD/2.56,R=k,rt=.28*k,rr=.13*k,rise=.338*k,tw=34.3,off=155;
+  const P=(i,s)=>{const a=(i*tw+(s?off:0))*D2R;return [R*Math.cos(a),R*Math.sin(a),rt+i*rise];};
+  const alto=rt*2+(n-1)*rise, piso=caja(-3*R,-3*R,0,3*R,3*R,alto);
+  const esq=[];
+  for(const s of [0,1]){const pts=[];for(let u=-2;u<=(n-1)*4+2;u++)pts.push(P(u/4,s));esq.push(tubo(pts,rt,16));}
+  const esqueleto=unir(esq).intersect(piso);
+  const grupos={A:[],T:[],G:[],C:[]};
+  for(let i=0;i<n;i++){const a=P(i,0),b=P(i,1),m=mul(add3(a,b),.5);grupos[seq[i]].push(barra(a,m,rr,rr,14));grupos[COMP[seq[i]]].push(barra(m,b,rr,rr,14));}
+  const partes=[{m:esqueleto,name:"Esqueleto azúcar-fosfato",color:"#E2E8F0"}];
+  for(const L of "ATGC") if(grupos[L].length) partes.push({m:unir(grupos[L]).subtract(esqueleto).intersect(piso),name:NOM_BASE[L]+" ("+L+")",color:COL_BASE[L]});
+  return {partes,det:"5'-"+(n>22?seq.slice(0,20)+"…":seq)+"-3'",plano:false,
+    nota:`${n} pares de bases · ${nf(n/10.5,1)} vueltas · ${nf(rise,1)} mm por par (escala ${nf(k,1)} mm por nm: unos ${nf(k,0)} millones de aumentos)`,
+    aviso:"La hélice sube unos 30° por par: en FDM necesita soportes bajo el esqueleto; en resina imprime bien."};
+}
+
+// ================= Virus icosaédrico =================
+function icosaedro(){const f=(1+Math.sqrt(5))/2;
+  let V=[[-1,f,0],[1,f,0],[-1,-f,0],[1,-f,0],[0,-1,f],[0,1,f],[0,-1,-f],[0,1,-f],[f,0,-1],[f,0,1],[-f,0,-1],[-f,0,1]].map(unit);
+  const F=[[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]];
+  // girar para que una cara mire hacia abajo (el virus se apoya en 3 puntos)
+  const nc=unit(add3(add3(V[F[0][0]],V[F[0][1]]),V[F[0][2]])),to=[0,0,-1],ax=cross(nc,to),s=len(ax),c=dot(nc,to);
+  if(s>1e-9){const u=unit(ax),a=Math.atan2(s,c),ca=Math.cos(a),sa=Math.sin(a);
+    V=V.map(p=>add3(add3(mul(p,ca),mul(cross(u,p),sa)),mul(u,dot(u,p)*(1-ca))));}
+  return {V,F};}
+// centros de los capsómeros (Caspar-Klug): T=1, 4, 9 → triangulación de frecuencia 1, 2, 3; T=3 → vértices + centros de cara
+function capsomeros(T){const {V,F}=icosaedro(),pts=[],vist=new Set(),put=(p,pen)=>{p=unit(p);const k=p.map(x=>x.toFixed(4)).join();if(!vist.has(k)){vist.add(k);pts.push({p,pen});}};
+  V.forEach(p=>put(p,true));
+  if(T===3) F.forEach(f=>put(add3(add3(V[f[0]],V[f[1]]),V[f[2]]),false));
+  else {const n={1:1,4:2,9:3}[T];for(const f of F)for(let a=0;a<=n;a++)for(let b=0;a+b<=n;b++){const c=n-a-b;if((a===n)||(b===n)||(c===n))continue;
+    put(add3(add3(mul(V[f[0]],a),mul(V[f[1]],b)),mul(V[f[2]],c)),false);}}
+  let dmin=9;for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++)dmin=Math.min(dmin,len(sub(pts[i].p,pts[j].p)));
+  return {pts,dmin,V};}
+function virus(){
+  const R=S.virD/2,{pts,dmin,V}=capsomeros(S.T),rs=.84*R,rk=Math.min(.46*dmin*R,.3*R),cortado=S.vcor!=="no";
+  const pen=[],hex=[];
+  for(const {p,pen:esPen} of pts){const a=mul(p,.8*R),b=mul(p,R);(esPen?pen:hex).push(barra(a,b,rk,rk*.78,esPen?5:6,esPen?0:30));}
+  let capa=MF.sphere(rs,72);
+  if(cortado) capa=capa.subtract(MF.sphere(rs-.08*R,72));
+  const partes=[];
+  const P5=unir(pen),P6=unir(hex);
+  let espi=null;
+  if(S.esp==="si"){const L=[];for(const v of V){L.push(barra(mul(v,.95*R),mul(v,1.3*R),.028*R,.028*R,12));L.push(MF.sphere(.065*R,24).translate(mul(v,1.3*R)));}espi=unir(L);}
+  partes.push({m:capa,name:"Cápside (cubierta proteica)",color:"#CBD5E1"});
+  if(P6) partes.push({m:P6.subtract(capa).subtract(P5),name:"Hexámeros (capsómeros de 6)",color:"#38BDF8"});
+  partes.push({m:P5.subtract(capa),name:"Pentámeros (capsómeros de 5)",color:"#6366F1"});
+  if(espi) partes.push({m:espi.subtract(P5).subtract(capa),name:"Espículas (fibras)",color:"#F59E0B"});
+  if(cortado){ // genoma esquemático: cordón ondulado pegado a la cara interior de la cápside (no queda suelto al cortar ni al dar la vuelta)
+    const ri=rs-.08*R,rt=.05*R,r=ri-.7*rt,pts2=[];
+    for(let i=0;i<=354;i+=2){const ph=i*D2R,th=Math.PI/2+.62*Math.sin(7*ph);pts2.push([r*Math.sin(th)*Math.cos(ph),r*Math.sin(th)*Math.sin(ph),r*Math.cos(th)]);}
+    partes.push({m:tubo(pts2,rt,12).subtract(capa),name:"Genoma (ácido nucleico)",color:"#E11D48"});
+  }
+  let out=partes;
+  if(cortado){ out=out.map(o=>({...o,m:o.m.trimByPlane([0,0,-1],0)})).filter(o=>!o.m.isEmpty());
+    if(S.vcor==="abajo") out=out.map(o=>({...o,m:o.m.rotate([180,0,0])})); }
+  else if(S.esp!=="si"){ // sin espículas: se aplana un poco por debajo para que no ruede
+    const zmin=Math.min(...out.map(o=>o.m.boundingBox().min[2]));out=out.map(o=>({...o,m:o.m.trimByPlane([0,0,1],zmin+.03*R)})).filter(o=>!o.m.isEmpty());}
+  const nc=pts.length,np=12;
+  return {partes:out,det:`Cápside T = ${S.T} · ${nc} capsómeros`,plano:cortado&&S.vcor==="abajo",
+    nota:`T = ${S.T}: ${60*S.T} proteínas en ${nc} capsómeros (${np} pentámeros y ${nc-np} hexámeros)`+(cortado?"; dentro, el genoma esquemático":""),
+    aviso:cortado?(S.vcor==="abajo"?"Se imprime con el corte sobre la cama, sin soportes; después se da la vuelta para ver el interior.":"Con el corte hacia arriba la cúpula queda abajo: necesita soportes."):(S.esp==="si"?"Se apoya en tres espículas: necesita soportes bajo la esfera.":"Necesita soportes bajo la esfera.")};
+}
+
+// ================= Células =================
+// Región visible = célula − octante (x>0, y>0, z>0). Los orgánulos ocupan la célula menos el octante desplazado REL mm:
+// así asoman REL mm sobre las tres caras del corte. Cada orgánulo es una pieza (un color en el 3MF).
+function celula(forma,inner,org,extra){
+  const big=1e3,oct=caja(0,0,0,big,big,big),octR=caja(REL,REL,REL,big,big,big);
+  const vis=forma.subtract(oct),permitido=inner.subtract(octR);
+  const partes=[];let ocup=null;
+  for(const o of org){let m=o.m.intersect(permitido);if(ocup)m=m.subtract(ocup);if(m.isEmpty())continue;partes.push({m,name:o.name,color:o.color});ocup=ocup?MF.union([ocup,m]):m;}
+  const cito=inner.subtract(oct).subtract(ocup);
+  partes.unshift({m:cito,name:"Citoplasma",color:extra.cito});
+  for(const c of extra.capas) partes.unshift({m:c.m.subtract(oct),name:c.name,color:c.color});
+  // girar −90° en Z: el octante abierto queda de cara a la vista inicial (y al lector)
+  return partes.map(o=>({...o,m:o.m.rotate([0,0,-90])}));}
+// puntos en las tres caras del corte (cuarto de disco o de rectángulo), con dirección dentro de la cara
+function enCaras(rnd,n,dist,ext){const L=[];for(let i=0;i<n;i++){const cara=i%3,a=(12+rnd()*66)*D2R,r=dist[0]+rnd()*(dist[1]-dist[0]);
+  const u=r*Math.cos(a)*ext[(cara+1)%3],v=r*Math.sin(a)*ext[(cara+2)%3],p=[0,0,0];p[(cara+1)%3]=u;p[(cara+2)%3]=v;
+  const b=rnd()*Math.PI,dir=[0,0,0];dir[(cara+1)%3]=Math.cos(b);dir[(cara+2)%3]=Math.sin(b);L.push({p,dir,cara});}return L;}
+function animal(){
+  const D=S.celD,R=D/2,m=Math.max(.8,.025*R),rnd=azar(7);
+  let forma=MF.sphere(R,96).trimByPlane([0,0,1],-.8*R),inner=MF.sphere(R-m,96).trimByPlane([0,0,1],-.8*R);
+  const org=[];
+  org.push({m:MF.sphere(.11*R,40).translate([.13*R,.12*R,0]),name:"Nucléolo",color:"#6D28D9"});
+  org.push({m:MF.sphere(.31*R,64),name:"Núcleo",color:"#A78BFA"});
+  // retículo endoplasmático rugoso: láminas concéntricas al núcleo, solo en una zona
+  const rer=[];for(const r of [.38,.44,.5])rer.push(MF.sphere(r*R+.012*R,64).subtract(MF.sphere(r*R-.012*R,64)));
+  org.push({m:unir(rer).intersect(MF.sphere(.34*R,48).translate([.33*R,0,.33*R])),name:"Retículo endoplasmático",color:"#2DD4BF"});
+  // aparato de Golgi: pila de cisternas curvas en la cara horizontal
+  const gol=[];const g0=[1.05*R,.95*R,0];for(let i=0;i<4;i++){const r=.62*R+i*.05*R;gol.push(MF.sphere(r+.014*R,72).subtract(MF.sphere(r-.014*R,72)).translate(g0));}
+  org.push({m:unir(gol).intersect(MF.sphere(.17*R,40).translate([.5*R,.42*R,0])),name:"Aparato de Golgi",color:"#F472B6"});
+  // sitios separados entre sí y lejos del Golgi y del centrosoma
+  const usados=[[.5*R,.42*R,0],[0,.55*R,.3*R],[.33*R,0,.33*R]],libre=(p,d)=>usados.every(u=>len(sub(p,u))>d);
+  const elegir=(L,n,d)=>{const r=[];for(const c of L){if(r.length>=n)break;if(libre(c.p,d)){r.push(c);usados.push(c.p);}}return r;};
+  for(const {p,dir} of elegir(enCaras(rnd,30,[.52,.82],[R,R,R]),6,.26*R)) org.push({m:capsula(sub(p,mul(dir,.1*R)),add3(p,mul(dir,.1*R)),.055*R),name:"Mitocondria",color:"#F97316"});
+  for(const {p} of elegir(enCaras(azar(11),30,[.45,.85],[R,R,R]),5,.16*R)) org.push({m:MF.sphere(.045*R,24).translate(p),name:"Lisosoma",color:"#84CC16"});
+  org.push({m:unir([barra([-.07*R,.55*R,.3*R],[.07*R,.55*R,.3*R],.035*R,.035*R,9),barra([0,.48*R,.3*R],[0,.62*R,.3*R],.035*R,.035*R,9).translate([0,0,-.1*R])]),name:"Centriolos",color:"#64748B"});
+  const fusion=agrupar(org);
+  const partes=celula(forma,inner,fusion,{cito:"#BFDBFE",capas:[{m:forma.subtract(inner),name:"Membrana plasmática",color:"#FCD34D"}]});
+  return {partes,det:"Corte de un octante",plano:true,nota:"Núcleo con nucléolo, retículo endoplasmático, aparato de Golgi, mitocondrias, lisosomas y centriolos; membrana de "+nf(m,1)+" mm",
+    aviso:"La base es plana; bajo el ecuador de la esfera hacen falta soportes."};
+}
+function cajaRedonda(a,b,c,r,seg=32){const L=[];for(const sx of [-1,1])for(const sy of [-1,1])for(const sz of [-1,1])L.push(MF.sphere(r,seg).translate([sx*(a-r),sy*(b-r),sz*(c-r)]));return MF.hull(L);}
+function vegetal(){
+  const L=S.celD,a=L/2,b=.35*L,c=.275*L,tw=Math.max(1.2,.045*L),tm=Math.max(.8,.012*L),rnd=azar(5);
+  const forma=cajaRedonda(a,b,c,.12*L),pared_in=cajaRedonda(a-tw,b-tw,c-tw,.12*L-tw),inner=cajaRedonda(a-tw-tm,b-tw-tm,c-tw-tm,.12*L-tw-tm);
+  const ai=a-tw-tm,bi=b-tw-tm,ci=c-tw-tm,org=[];
+  org.push({m:MF.sphere(.03*L,32).translate([0,.21*L,.13*L]),name:"Nucléolo",color:"#6D28D9"});
+  org.push({m:MF.sphere(.075*L,48).translate([0,.2*L,.12*L]),name:"Núcleo",color:"#A78BFA"});
+  org.push({m:cajaRedonda(.62*ai,.48*bi,.5*ci,.08*L),name:"Vacuola central",color:"#7DD3FC"});
+  // cloroplastos junto a la pared, en el hueco entre la vacuola y la membrana, orientados a lo largo de ella
+  const clo=[];
+  const sitios=[[.12,.27,0,0],[.28,.27,0,0],[.39,.06,0,90],[.39,.2,0,90],[.2,0,.19,0],[.36,0,.18,0],[0,.08,.18,90],[.39,0,.07,90],[0,.24,.02,90]];
+  for(const [x,y,z,g] of sitios){const p=[x*L,y*L,z*L];let e=MF.sphere(1,32).scale([.045*L,.022*L,.016*L]).rotate([0,0,g]);
+    if(x===0) e=e.rotate([0,90,0]); else if(y===0) e=e.rotate([90,0,0]);
+    org.push({m:e.translate(p),name:"Cloroplasto",color:"#16A34A"});}
+  for(const {p,dir} of enCaras(rnd,4,[.25,.33],[L,L,L])) org.push({m:capsula(sub(p,mul(dir,.022*L)),add3(p,mul(dir,.022*L)),.013*L),name:"Mitocondria",color:"#F97316"});
+  const fusion=agrupar(org);
+  const partes=celula(forma,inner,fusion,{cito:"#D9F99D",capas:[{m:forma.subtract(pared_in),name:"Pared celular",color:"#65A30D"},{m:pared_in.subtract(inner),name:"Membrana plasmática",color:"#FACC15"}]});
+  return {partes,det:"Corte de un octante",plano:true,nota:"Pared celular, membrana, vacuola central, núcleo con nucléolo, cloroplastos y mitocondrias",aviso:"Caja de base plana: imprime sin soportes salvo los bordes redondeados de abajo."};
+}
+// orgánulos con el mismo nombre → un solo cuerpo (un objeto por color en el 3MF)
+function agrupar(org){const g=new Map();for(const o of org){if(!g.has(o.name))g.set(o.name,{name:o.name,color:o.color,L:[]});g.get(o.name).L.push(o.m);}
+  return [...g.values()].map(x=>({name:x.name,color:x.color,m:unir(x.L)}));}
+
+// ================= base con nombre =================
+let fuente=null;
+async function cargarFuente(){ if(fuente) return fuente;
+  const [{default:ot},buf]=await Promise.all([import(CDN+"opentype.js@1.3.4/dist/opentype.module.js"),
+    fetch(CDN+"@fontsource/inter@5.2.8/files/inter-latin-700-normal.woff").then(r=>r.arrayBuffer())]);
+  return fuente=ot.parse(buf); }
+function textoCS(txt,size){
+  const p=fuente.getPath(txt,0,0,size),polys=[];let cur=null,x0=0,y0=0;const ad=(x,y)=>cur.push([x,-y]);
+  for(const c of p.commands){
+    if(c.type==="M"){cur=[];polys.push(cur);ad(c.x,c.y);x0=c.x;y0=c.y;}
+    else if(c.type==="L"){ad(c.x,c.y);x0=c.x;y0=c.y;}
+    else if(c.type==="Q"){for(let i=1;i<=6;i++){const t=i/6,u=1-t;ad(u*u*x0+2*u*t*c.x1+t*t*c.x,u*u*y0+2*u*t*c.y1+t*t*c.y);}x0=c.x;y0=c.y;}
+    else if(c.type==="C"){for(let i=1;i<=8;i++){const t=i/8,u=1-t;ad(u*u*u*x0+3*u*u*t*c.x1+3*u*t*t*c.x2+t*t*t*c.x,u*u*u*y0+3*u*u*t*c.y1+3*u*t*t*c.y2+t*t*t*c.y);}x0=c.x;y0=c.y;}}
+  const ok=polys.filter(q=>q.length>2);if(!ok.length)return null;
+  const area=q=>{let s=0;for(let i=0,j=q.length-1;i<q.length;j=i++)s+=(q[j][0]-q[i][0])*(q[j][1]+q[i][1]);return s/2;};
+  if(ok.reduce((s,q)=>s+area(q),0)<0) ok.forEach(q=>q.reverse());
+  return reg(new W.CrossSection(ok,"Positive"));}
+function rrect(w,d,r){const p=[],n=10;[[1,1,0],[-1,1,1],[-1,-1,2],[1,-1,3]].forEach(([sx,sy,q])=>{for(let i=0;i<=n;i++){const a=(q+i/n)*Math.PI/2;p.push([sx*(w/2-r)+r*Math.cos(a),sy*(d/2-r)+r*Math.sin(a)]);}});return reg(new W.CrossSection([p],"NonZero"));}
+function conBase(partes,txt,det,plano){
+  const lineas=[{t:txt,k:1,min:B.letraMin}];if(det)lineas.push({t:det,k:.7,min:B.detMin});const usar=lineas.filter(l=>l.t);
+  let mn=[1e9,1e9],mx=[-1e9,-1e9];for(const {m} of partes){const b=m.boundingBox();mn=[Math.min(mn[0],b.min[0]),Math.min(mn[1],b.min[1])];mx=[Math.max(mx[0],b.max[0]),Math.max(mx[1],b.max[1])];}
+  const fw=mx[0]-mn[0],fd=mx[1]-mn[1],adv=usar.map(l=>fuente.getAdvanceWidth(l.t,1));
+  const s0=Math.min(B.letraMax,Math.max(B.letraMin,fw/(adv[0]||1))),tam=usar.map(l=>Math.max(l.k*s0,l.min)),anchoTxt=Math.max(0,...usar.map((l,i)=>adv[i]*tam[i]));
+  const franja=tam.reduce((x,y)=>x+y,0)+(usar.length-1)*2+B.margen*.8,W_=Math.max(fw,anchoTxt)+2*B.margen,D_=fd+2*B.margen+franja,cy=D_/2-B.margen-fd/2;
+  const hun=plano?B.hundirPlano:B.hundir;
+  const P=partes.map(o=>({...o,m:o.m.translate([-(mn[0]+mx[0])/2,cy-(mn[1]+mx[1])/2,B.grosor-hun])}));
+  let placa=rrect(W_,D_,B.radio).extrude(B.grosor);placa=placa.subtract(unir(P.map(o=>o.m)));
+  let y=-D_/2+B.margen*.8;const cs=[];
+  for(let i=usar.length-1;i>=0;i--){const c=textoCS(usar[i].t,tam[i]);if(c&&!c.isEmpty()){const bx=c.bounds();cs.push(c.translate([-(bx.min[0]+bx.max[0])/2,y-bx.min[1]]));}y+=tam[i]+2;}
+  P.push({m:placa,name:"Base",color:"#F1F5F9"});
+  if(cs.length)P.push({m:(cs.length>1?W.CrossSection.union(cs):cs[0]).extrude(B.relieve+.2).translate([0,0,B.grosor-.2]).subtract(placa),name:"Texto de la base",color:"#1E293B"});
+  return P;}
+
+// ================= escena =================
+const vista=$("#vista"),ren=new T.WebGLRenderer({antialias:true,alpha:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));vista.appendChild(ren.domElement);
+const escena=new T.Scene(),cam=new T.PerspectiveCamera(35,1,1,5000);cam.up.set(0,0,1);cam.position.set(220,-320,220);
+const orb=new oc.OrbitControls(cam,ren.domElement);orb.target.set(0,0,30);orb.enableDamping=true;
+escena.add(new T.HemisphereLight(0xffffff,0x8899aa,1.5));const luz=new T.DirectionalLight(0xffffff,2.1);luz.position.set(200,-300,400);escena.add(luz);
+const l2=new T.DirectionalLight(0xffffff,.8);l2.position.set(-300,200,150);escena.add(l2);
+const cama=new T.Group();cama.add(new T.Mesh(new T.PlaneGeometry(CAMA[0],CAMA[1]),new T.MeshBasicMaterial({color:0xE2E8F0,transparent:true,opacity:.6})));
+const gr=new T.GridHelper(CAMA[0],11,0x94A3B8,0xCBD5E1);gr.rotation.x=Math.PI/2;gr.position.z=.05;cama.add(gr);escena.add(cama);
+const grupo=new T.Group();escena.add(grupo);
+function tam(){const r=vista.getBoundingClientRect();ren.setSize(r.width,r.height,false);cam.aspect=r.width/r.height;cam.updateProjectionMatrix();}
+new ResizeObserver(tam).observe(vista);tam();(function bucle(){orb.update();ren.render(escena,cam);requestAnimationFrame(bucle);})();
+function encuadrar(){const b=new T.Box3().setFromObject(grupo),s=b.getSize(new T.Vector3()),r=Math.max(s.x,s.y,s.z,60);
+  orb.target.set(0,0,s.z/2);cam.position.set(r*1.15,-r*1.7,r*1.15+s.z/2);}
+
+// ================= cálculo =================
+let piezas=[];
+const GEN={adn,virus,animal,vegetal};
+async function calcular(){
+  const g=GEN[S.mod](),nom=NOM[S.mod];
+  let P=g.partes.filter(o=>o.m&&!o.m.isEmpty());
+  // apoyar en la cama y centrar
+  let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];for(const {m} of P){const b=m.boundingBox();for(let i=0;i<3;i++){mn[i]=Math.min(mn[i],b.min[i]);mx[i]=Math.max(mx[i],b.max[i]);}}
+  P=P.map(o=>({...o,m:o.m.translate([-(mn[0]+mx[0])/2,-(mn[1]+mx[1])/2,-mn[2]])}));
+  if(S.base==="placa"){await cargarFuente();P=conBase(P,(S.txt??nom.es).trim(),S.det?g.det:"",g.plano);}
+  return {P,g,nom};}
+const mats=new Map(),mat=c=>{if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:new T.Color(c),roughness:.7,metalness:0}));return mats.get(c);};
+let cola=Promise.resolve();const pintar=()=>cola=cola.then(pintar0,pintar0);
+async function pintar0(){
+  st("Calculando…");await new Promise(r=>setTimeout(r,20));limpiar();
+  try{
+    const t0=performance.now(),{P,g,nom}=await calcular();piezas=P;
+    grupo.clear();let vol=0,mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
+    for(const {m,color} of P){const k=m.getMesh(),geo=new T.BufferGeometry();
+      geo.setAttribute("position",new T.BufferAttribute(k.vertProperties.slice(0),k.numProp));geo.setIndex(new T.BufferAttribute(k.triVerts.slice(0),1));geo.computeVertexNormals();
+      grupo.add(new T.Mesh(geo,mat(color)));vol+=m.volume();const b=m.boundingBox();for(let i=0;i<3;i++){mn[i]=Math.min(mn[i],b.min[i]);mx[i]=Math.max(mx[i],b.max[i]);}}
+    const d=mx.map((x,i)=>x-mn[i]),cabe=d[0]<=CAMA[0]&&d[1]<=CAMA[1]&&d[2]<=CAMA[2];
+    $("#tnom").textContent=nom.es;$("#tlat").textContent=nom.la;if(S.txt===null)$("#txt").value=nom.es;$("#detv").textContent=g.det;
+    $("#info").innerHTML=`<b>${nf(d[0])} × ${nf(d[1])} × ${nf(d[2])} mm</b><br>Volumen: ${nf(vol/1000,1)} cm³ ≈ ${nf(vol/1000*1.24)} g de PLA al 100 %<br>${g.nota}`+
+      `<div class="an-aviso">${g.aviso}</div>`+(cabe?"":`<div class="an-aviso">No cabe en una cama de ${CAMA.join("×")} mm: reduce el tamaño.</div>`);
+    const vistos=new Set();$("#ley").innerHTML=P.filter(o=>!vistos.has(o.name)&&vistos.add(o.name)).map(o=>`<span><i style="background:${o.color}"></i>${o.name}</span>`).join("");
+    $("#bstl").disabled=$("#b3mf").disabled=false;st("");
+  }catch(e){console.error(e);st(e.message||"No se pudo calcular el modelo.",true);}
+}
+
+// ================= controles =================
+const marcar=(cont,attr,val)=>$$(cont+" button").forEach(b=>b.setAttribute("aria-pressed",b.dataset[attr]===String(val)));
+const seg=(sel,attr,fn,enc)=>$(sel).onclick=async e=>{const b=e.target.closest("button");if(!b)return;fn(b.dataset[attr]);marcar(sel,attr,b.dataset[attr]);await pintar();if(enc)encuadrar();};
+const verSecs=()=>$$("[data-de]").forEach(s=>s.hidden=!s.dataset.de.split(" ").includes(S.mod));
+seg("#mod","m",v=>{S.mod=v;S.txt=null;verSecs();},true);
+seg("#vt","t",v=>S.T=+v);seg("#vesp","e",v=>S.esp=v);seg("#vcor","c",v=>S.vcor=v,true);
+seg("#base","b",v=>{S.base=v;$("#basecfg").hidden=v==="no";},true);
+const numero=(sel,k,lo,hi)=>$(sel).onchange=async()=>{const v=+$(sel).value;if(v>=lo&&v<=hi){S[k]=v;await pintar();encuadrar();}else $(sel).value=S[k];};
+numero("#adn-d","adnD",15,60);numero("#vir-d","virD",30,160);numero("#cel-d","celD",40,200);
+function infoSeq(){const s=S.seq;$("#seqinfo").textContent=`${s.length} pares (4–60). Hebra complementaria 3'→5': ${[...s].map(c=>COMP[c]).join("")}`;}
+$("#seq").onchange=async()=>{const s=limpiaSeq($("#seq").value);if(s.length<4){st("La secuencia necesita al menos 4 bases (A, C, G, T).",true);return;}S.seq=s;$("#seq").value=s;infoSeq();await pintar();encuadrar();};
+$("#txt").onchange=async()=>{const v=$("#txt").value.trim();S.txt=v===NOM[S.mod].es?null:v;await pintar();};
+$("#det").onchange=async()=>{S.det=$("#det").checked;await pintar();};
+function nombre(ext){const x={adn:`adn-${S.seq.length}pb_${S.adnD}mm`,virus:`virus-T${S.T}_${S.virD}mm${S.vcor!=="no"?"_corte":""}`,animal:`celula-animal_${S.celD}mm`,vegetal:`celula-vegetal_${S.celD}mm`}[S.mod];return `${x}${S.base==="placa"?"_base":""}.${ext}`;}
+function bajar(datos,n,tipo){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([datos],{type:tipo}));a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+const crudo=m=>{const g=m.getMesh();return{v:g.vertProperties,t:g.triVerts};};
+// STL: todas las piezas unidas en un cuerpo (los orgánulos asoman en relieve); 3MF: una pieza por color
+$("#bstl").onclick=()=>{const u=MF.union(piezas.map(p=>p.m));bajar(stl([crudo(u)],"EXPERTOS3D biologia 3D - modelo esquematico"),nombre("stl"),"model/stl");st("STL descargado.");};
+$("#b3mf").onclick=async()=>{bajar(await mf3(piezas.map(p=>({...crudo(p.m),name:p.name,color:p.color})),"EXPERTOS3D biología 3D"),nombre("3mf"),"model/3mf");st("3MF descargado: "+piezas.length+" piezas, cada una en su color.");};
+
+verSecs();infoSeq();await pintar();encuadrar();
+</script>
+</body>
+</html>

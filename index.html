@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generador de modelos anatómicos 3D · EXPERTOS3D</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--azul:#2563EB;--tinta:#0F172A;--gris:#64748B;--linea:#E2E8F0;--fondo:#F8FAFC;--hueso:#EFE6D2}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--tinta);background:#fff}
+.an{display:grid;grid-template-columns:330px 1fr;min-height:100vh}
+.an-panel{border-right:1px solid var(--linea);padding:18px 18px 28px;overflow-y:auto;max-height:100vh;background:var(--fondo)}
+.an-panel h1{font-size:19px;margin:0 0 4px}
+.an-sub{color:var(--gris);font-size:13px;margin:0 0 16px}
+.an-nav{display:flex;gap:6px;margin:0 0 12px;font-size:13px}
+.an-nav a{padding:4px 10px;border:1px solid var(--linea);border-radius:999px;color:var(--tinta);text-decoration:none;background:#fff}
+.an-nav a[aria-current=page]{background:var(--tinta);border-color:var(--tinta);color:#fff}
+.an-sec{margin:0 0 18px}
+.an-sec>h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--gris);margin:0 0 8px}
+.an-grupo{font-size:13px;font-weight:600;margin:10px 0 6px}
+.an-lista{display:flex;flex-wrap:wrap;gap:6px}
+.an-lista button,.an-seg button{border:1px solid var(--linea);background:#fff;border-radius:8px;padding:6px 9px;font:inherit;font-size:13px;cursor:pointer;color:var(--tinta)}
+.an-lista button[aria-pressed=true],.an-seg button[aria-pressed=true]{background:var(--azul);border-color:var(--azul);color:#fff}
+.an-seg{display:flex;flex-wrap:wrap;gap:6px}
+.an-fila{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px}
+.an-fila input[type=number]{width:84px;padding:5px 7px;border:1px solid var(--linea);border-radius:8px;font:inherit}
+.an-fila input[type=range]{flex:1}
+.an-info{background:#fff;border:1px solid var(--linea);border-radius:10px;padding:10px 12px;font-size:14px}
+.an-info b{font-weight:600}
+.an-aviso{color:#B45309;font-size:13px;margin-top:6px}
+.an-btns{display:flex;gap:8px}
+.an-btns button{flex:1;border:0;border-radius:10px;padding:11px;font:inherit;font-weight:600;cursor:pointer;background:var(--azul);color:#fff}
+.an-btns button.sec{background:#fff;color:var(--azul);border:1px solid var(--azul)}
+.an-btns button:disabled{opacity:.5;cursor:default}
+.an-st{font-size:13px;color:var(--gris);min-height:1.4em;margin-top:8px}
+.an-st.err{color:#B91C1C}
+.an-vista{position:relative;background:linear-gradient(#F1F5F9,#fff)}
+.an-vista canvas{display:block;width:100%;height:100%}
+.an-titulo{position:absolute;left:18px;top:14px;pointer-events:none}
+.an-titulo b{display:block;font-size:20px}
+.an-titulo i{color:var(--gris)}
+.an-pie{font-size:12px;color:var(--gris);margin-top:18px}
+.an-pie a{color:inherit}
+@media(max-width:820px){.an{grid-template-columns:1fr;grid-template-rows:auto 1fr}.an-vista{order:-1;position:sticky;top:0;z-index:2;height:44vh;border-bottom:1px solid var(--linea)}.an-panel{max-height:none;border-right:0}.an-titulo{top:8px}.an-titulo b{font-size:16px}}
+</style>
+</head>
+<body>
+<div class="an">
+ <aside class="an-panel">
+  <nav class="an-nav"><a href="index.html" aria-current="page">Anatomía</a><a href="biologia.html">Biología</a></nav>
+  <h1>Generador de modelos anatómicos 3D</h1>
+  <p class="an-sub">Elige una estructura, ajusta el tamaño y el corte, y descarga el STL o 3MF para tu impresora.</p>
+
+  <div class="an-sec"><h2>Estructura</h2><div id="cat"></div></div>
+
+  <div class="an-sec"><h2>Tamaño</h2>
+   <div class="an-seg" id="esc">
+    <button data-e="25">25 %</button><button data-e="50" aria-pressed="true">50 %</button><button data-e="75">75 %</button><button data-e="100">Tamaño real</button>
+   </div>
+   <div class="an-fila">Lado más largo <input type="number" id="mm" min="10" max="600" step="1"> mm</div>
+  </div>
+
+  <div class="an-sec"><h2>Lado</h2>
+   <div class="an-seg" id="lado"><button data-l="d" aria-pressed="true">Derecho</button><button data-l="i">Izquierdo (espejo)</button></div>
+  </div>
+
+  <div class="an-sec" id="sec-desp" hidden><h2>Piezas</h2>
+   <div class="an-seg" id="desp"><button data-d="junto" aria-pressed="true">En su posición</button><button data-d="sueltas">Piezas sueltas</button></div>
+   <p class="an-sub" id="desp-txt" style="margin:8px 0 0"></p>
+  </div>
+
+  <div class="an-sec" id="sec-corte"><h2>Corte</h2>
+   <div class="an-seg" id="corte">
+    <button data-c="no" aria-pressed="true">Sin corte</button><button data-c="x">Sagital</button><button data-c="y">Frontal</button><button data-c="z">Transversal</button>
+   </div>
+   <div class="an-fila" id="posfila" hidden>Posición <input type="range" id="pos" min="10" max="90" value="50"> <span id="posv">50 %</span></div>
+  </div>
+
+  <div class="an-sec" id="sec-ori"><h2>Colocación en la cama</h2>
+   <div class="an-seg" id="ori"><button data-o="plano" aria-pressed="true">Tumbado (menos soportes)</button><button data-o="anat">Posición anatómica</button></div>
+  </div>
+
+  <div class="an-sec" id="sec-base"><h2>Base</h2>
+   <div class="an-seg" id="base"><button data-b="no" aria-pressed="true">Sin base</button><button data-b="placa">Base con nombre</button></div>
+   <div id="basecfg" hidden>
+    <div class="an-fila">Texto <input type="text" id="txt" maxlength="40" style="flex:1;padding:5px 7px;border:1px solid var(--linea);border-radius:8px;font:inherit"></div>
+    <label class="an-fila"><input type="checkbox" id="lat" checked> Añadir el nombre en latín</label>
+    <div class="an-seg" style="margin-top:8px" id="relieve"><button data-r="alto" aria-pressed="true">Letras en relieve</button><button data-r="bajo">Letras grabadas</button></div>
+   </div>
+  </div>
+
+  <div class="an-sec"><div class="an-info" id="info">Cargando…</div></div>
+
+  <div class="an-sec">
+   <div class="an-btns"><button id="bstl" disabled>Descargar STL</button><button id="b3mf" class="sec" disabled>3MF</button></div>
+   <div class="an-st" id="st"></div>
+  </div>
+
+  <p class="an-pie">Modelos: BodyParts3D, © The Database Center for Life Science, licencia CC BY 4.0, suavizados y adaptados para impresión por EXPERTOS3D. Herramienta educativa: no sirve para diagnóstico ni planificación quirúrgica.</p>
+ </aside>
+ <main class="an-vista" id="vista">
+  <div class="an-titulo"><b id="tnom"></b><i id="tlat"></i></div>
+ </main>
+</div>
+
+<script src="archivos.js"></script>
+<script type="module">
+const CDN="https://cdn.jsdelivr.net/npm/",V3="three@0.187.0",VM="manifold-3d@4.0.0";
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const st=(t,e)=>{const x=$("#st");x.textContent=t||"";x.className="an-st"+(e?" err":"");};
+const nf=(x,d=0)=>(+x).toLocaleString("es-ES",{maximumFractionDigits:d,minimumFractionDigits:d});
+const CAMA=[220,220,250];
+const MODELOS=window.MODELOS||"https://cdn.jsdelivr.net/gh/Expertos3D/anatomia-3d-modelos@v1/modelos/"; // modelos: github.com/Expertos3D/anatomia-3d-modelos
+
+const S={slug:null,esc:50,mm:null,lado:"d",corte:"no",pos:50,ori:"plano",base:"no",txt:null,lat:true,rel:"alto",desp:"junto"};
+// Base: medidas en mm
+const B={grosor:3,margen:6,radio:4,relieve:.8,grabado:.6,hundir:1,hundirCorte:.4,letraMax:8,letraMin:4,latMin:3.5};
+let fuente=null,piezaTexto=null;
+async function cargarFuente(){ if(fuente) return fuente;
+  const [{default:ot},buf]=await Promise.all([import(CDN+"opentype.js@1.3.4/dist/opentype.module.js"),
+    fetch(CDN+"@fontsource/inter@5.2.8/files/inter-latin-700-normal.woff").then(r=>r.arrayBuffer())]);
+  return fuente=ot.parse(buf); }
+// Texto → CrossSection (contornos de la fuente aplanados)
+function textoCS(txt,size){
+  const p=fuente.getPath(txt,0,0,size),polys=[];let cur=null,x0=0,y0=0;
+  const add=(x,y)=>cur.push([x,-y]);
+  for(const c of p.commands){
+    if(c.type==="M"){cur=[];polys.push(cur);add(c.x,c.y);x0=c.x;y0=c.y;}
+    else if(c.type==="L"){add(c.x,c.y);x0=c.x;y0=c.y;}
+    else if(c.type==="Q"){for(let i=1;i<=6;i++){const t=i/6,u=1-t;add(u*u*x0+2*u*t*c.x1+t*t*c.x,u*u*y0+2*u*t*c.y1+t*t*c.y);}x0=c.x;y0=c.y;}
+    else if(c.type==="C"){for(let i=1;i<=8;i++){const t=i/8,u=1-t;add(u*u*u*x0+3*u*u*t*c.x1+3*u*t*t*c.x2+t*t*t*c.x,u*u*u*y0+3*u*u*t*c.y1+3*u*t*t*c.y2+t*t*t*c.y);}x0=c.x;y0=c.y;}
+  }
+  const ok=polys.filter(q=>q.length>2);
+  if(!ok.length) return null;
+  // Manifold solo rellena contornos antihorarios: si la fuente los da horarios, se invierten todos
+  const area=q=>{let a=0;for(let i=0,j=q.length-1;i<q.length;j=i++)a+=(q[j][0]-q[i][0])*(q[j][1]+q[i][1]);return a/2;};
+  if(ok.reduce((s,q)=>s+area(q),0)<0) ok.forEach(q=>q.reverse());
+  return reg(new W.CrossSection(ok,"Positive"));
+}
+function rrect(w,d,r){const p=[],n=10;[[1,1,0],[-1,1,1],[-1,-1,2],[1,-1,3]].forEach(([sx,sy,q])=>{for(let i=0;i<=n;i++){const a=(q+i/n)*Math.PI/2;p.push([sx*(w/2-r)+r*Math.cos(a),sy*(d/2-r)+r*Math.sin(a)]);}});return reg(new W.CrossSection([p],"NonZero"));}
+
+// Nombres según el lado: el modelo base es derecho; el espejo da el izquierdo
+const IZQ=[["derecho","izquierdo"],["derecha","izquierda"],["dextrum","sinistrum"],["dexter","sinister"],["dextra","sinistra"]];
+function nombres(it){let es=it.es,la=it.la; if(S.lado==="i") for(const [a,b] of IZQ){es=es.replace(a,b);la=la.replace(a,b);} return {es,la};}
+// Pone las piezas sobre una placa con texto delante. Devuelve {cuerpo, texto}
+function conBase(L,n,cortado){
+  const lineas=[{t:(S.txt??n.es).trim(),k:1,min:B.letraMin}]; if(S.lat) lineas.push({t:n.la,k:.75,min:B.latMin});
+  const usar=lineas.filter(l=>l.t);
+  // piezas alargadas en Y: se giran 90° para que el lado largo quede junto al texto
+  const hb=L.map(m=>m.boundingBox()),hx=Math.max(...hb.map(b=>b.max[0]))-Math.min(...hb.map(b=>b.min[0])),hy=Math.max(...hb.map(b=>b.max[1]))-Math.min(...hb.map(b=>b.min[1]));
+  if(hy>hx*1.3) L=L.map(m=>m.rotate([0,0,90]));
+  let mn=[1e9,1e9],mx=[-1e9,-1e9];
+  for(const m of L){const b=m.boundingBox();mn=[Math.min(mn[0],b.min[0]),Math.min(mn[1],b.min[1])];mx=[Math.max(mx[0],b.max[0]),Math.max(mx[1],b.max[1])];}
+  const fw=mx[0]-mn[0],fd=mx[1]-mn[1];
+  // letra: la línea principal ocupa como mucho el ancho de la pieza, entre letraMin y letraMax mm
+  const adv=usar.map(l=>fuente.getAdvanceWidth(l.t,1));
+  const s0=usar.length?Math.min(B.letraMax,Math.max(B.letraMin,fw/(adv[0]||1))):0;
+  const tam=usar.map(l=>Math.max(l.k*s0,l.min)), anchoTxt=Math.max(0,...usar.map((l,i)=>adv[i]*tam[i]));
+  const franja=usar.length?tam.reduce((a,b)=>a+b,0)+(usar.length-1)*2+B.margen*.8:0;
+  const W_=Math.max(fw,anchoTxt)+2*B.margen, D_=fd+2*B.margen+franja;
+  const cy=D_/2-B.margen-fd/2, placa=rrect(W_,D_,B.radio).extrude(B.grosor);
+  const hundir=cortado?B.hundirCorte:B.hundir;
+  const piezas=L.map(m=>m.translate([-(mn[0]+mx[0])/2,cy-(mn[1]+mx[1])/2,B.grosor-hundir]));
+  let cuerpo=MF.union([placa,...piezas]),texto=null;
+  if(usar.length){
+    let y=-D_/2+B.margen*.8; const partes=[];
+    for(let i=usar.length-1;i>=0;i--){const cs=textoCS(usar[i].t,tam[i]);
+      if(cs&&!cs.isEmpty()){const bx=cs.bounds();partes.push(cs.translate([-(bx.min[0]+bx.max[0])/2,y-bx.min[1]]));} y+=tam[i]+2;}
+    if(partes.length){const cs=partes.length>1?W.CrossSection.union(partes):partes[0];
+      if(S.rel==="alto") texto=cs.extrude(B.relieve+.2).translate([0,0,B.grosor-.2]);
+      else cuerpo=cuerpo.subtract(cs.extrude(B.grabado+1).translate([0,0,B.grosor-B.grabado]));}
+  }
+  return {cuerpo,texto,dim:[W_,D_]};
+}
+let T,W,MF,cat,items={},cache={},escena,cam,ren,orb,grupo,piezas=[];
+
+const [three,oc,mm]=await Promise.all([import(CDN+V3+"/+esm"),import(CDN+V3+"/examples/jsm/controls/OrbitControls.js/+esm"),import(CDN+VM+"/manifold.js")]);
+T=three; W=await mm.default({locateFile:()=>CDN+VM+"/manifold.wasm"}); W.setup(); MF=W.Manifold;
+// Memoria WASM: todo sólido o sección creado en un cálculo se apunta en «vivos» y se borra al empezar el siguiente
+let vivos=[]; const reg=x=>{if(Array.isArray(x))x.forEach(reg);else if(x&&x.delete)vivos.push(x);return x;};
+const envolver=(o,ns)=>ns.forEach(n=>{const f=o[n];if(typeof f==="function")o[n]=function(...a){return reg(f.apply(this,a));};});
+// los métodos de los sólidos viven en el prototipo de la clase interna de embind, no en Manifold.prototype
+{const c=MF.cube([1,1,1]),q=new W.CrossSection([[[0,0],[1,0],[0,1]]],"Positive");
+ envolver(Object.getPrototypeOf(c),["translate","rotate","scale","mirror","add","subtract","intersect","splitByPlane"]);
+ envolver(Object.getPrototypeOf(q),["translate","extrude","add"]); c.delete(); q.delete();}
+envolver(MF,["cube","union"]); envolver(W.CrossSection,["union"]);
+const limpiar=()=>{for(const x of vivos){try{x.delete();}catch(e){}}vivos=[];};
+
+// ---- escena ----
+const vista=$("#vista");
+ren=new T.WebGLRenderer({antialias:true,alpha:true}); ren.setPixelRatio(Math.min(devicePixelRatio,2)); vista.appendChild(ren.domElement);
+escena=new T.Scene(); cam=new T.PerspectiveCamera(35,1,1,5000);
+cam.up.set(0,0,1); cam.position.set(260,-380,260);
+orb=new oc.OrbitControls(cam,ren.domElement); orb.target.set(0,0,40); orb.enableDamping=true;
+escena.add(new T.HemisphereLight(0xffffff,0x8899aa,1.6));
+const luz=new T.DirectionalLight(0xffffff,2.2); luz.position.set(200,-300,400); escena.add(luz);
+const l2=new T.DirectionalLight(0xffffff,.8); l2.position.set(-300,200,150); escena.add(l2);
+// cama 220×220
+const cama=new T.Group();
+const pl=new T.Mesh(new T.PlaneGeometry(CAMA[0],CAMA[1]),new T.MeshBasicMaterial({color:0xE2E8F0,transparent:true,opacity:.6}));cama.add(pl);
+const gr=new T.GridHelper(CAMA[0],11,0x94A3B8,0xCBD5E1);gr.rotation.x=Math.PI/2;gr.position.z=.05;cama.add(gr);
+escena.add(cama);
+grupo=new T.Group(); escena.add(grupo);
+function tam(){const r=vista.getBoundingClientRect();ren.setSize(r.width,r.height,false);cam.aspect=r.width/r.height;cam.updateProjectionMatrix();}
+new ResizeObserver(tam).observe(vista); tam();
+(function bucle(){orb.update();ren.render(escena,cam);requestAnimationFrame(bucle);})();
+
+// ---- catálogo ----
+cat=await (await fetch(MODELOS+"catalogo.json")).json();
+$("#cat").innerHTML=cat.map(g=>`<div class="an-grupo">${g.grupo}</div><div class="an-lista">${g.items.map(i=>(items[i.slug]=i,`<button data-s="${i.slug}" title="${i.la}">${i.es}</button>`)).join("")}</div>`).join("");
+
+async function malla(slug){
+  if(cache[slug]) return cache[slug];
+  const it=items[slug];
+  if(it.partes) return cache[slug]=await unirPartes(slug,it);
+  const b=await (await fetch(MODELOS+""+slug+".bin")).arrayBuffer(),h=new Uint32Array(b,0,2);
+  const v=new Float32Array(b,8,h[0]*3),t=new Uint32Array(b,8+h[0]*12,h[1]*3);
+  const m=new MF(new W.Mesh({numProp:3,vertProperties:v,triVerts:t}));
+  if(m.status()!=="NoError") throw Error("La malla de "+slug+" no es cerrada.");
+  return cache[slug]=m;
+}
+// Órganos de muchas piezas (corazón, encéfalo): se unen aquí y se quitan los trozos sueltos
+// que no tocan el cuerpo principal (en la impresión quedarían flotando)
+const MIN_TROZO=.002, SIMPL=.15, JUEGOS=new Set(["mano","pie","pelvis","caja-toracica"]); // fracción del volumen total; tolerancia en mm
+async function unirPartes(slug,it){
+  st("Uniendo "+it.partes+" piezas…"); await new Promise(r=>setTimeout(r,20));
+  const b=await (await fetch(MODELOS+""+slug+".partes.bin")).arrayBuffer(),dv=new DataView(b);
+  const n=dv.getUint32(0,true),P=[];let o=4;
+  for(let i=0;i<n;i++){const nv=dv.getUint32(o,true),nt=dv.getUint32(o+4,true);o+=8;
+    const v=new Float32Array(b.slice(o,o+nv*12));o+=nv*12;const t=new Uint32Array(b.slice(o,o+nt*12));o+=nt*12;
+    const m=new MF(new W.Mesh({numProp:3,vertProperties:v,triVerts:t})); if(m.status()==="NoError")P.push(m); else m.delete();}
+  const u=MF.union(P); P.forEach(m=>m.delete());
+  const C=u.decompose(),tot=C.reduce((a,c)=>a+c.volume(),0),keep=[],quit=[];
+  const minimo=JUEGOS.has(slug)?0:MIN_TROZO;
+  for(const c of C)(c.volume()>=tot*minimo?keep:quit).push(c);
+  const vq=quit.reduce((a,c)=>a+c.volume(),0);
+  const r0=keep.length>1?MF.union(keep):keep[0];
+  // se simplifica con 0,15 mm de tolerancia (a tamaño real): el encéfalo pasa de ~385 000 a ~130 000 triángulos
+  st("Simplificando la malla…"); await new Promise(r=>setTimeout(r,20));
+  const r=r0.simplify(SIMPL);
+  vivos=vivos.filter(x=>x!==u&&x!==r0); u.delete(); r0.delete(); C.forEach(c=>{if(c!==r0)try{c.delete();}catch(e){}});
+  it.nota=`${n} piezas unidas en ${keep.length} cuerpo${keep.length>1?"s":""}`+(quit.length?`; ${quit.length} trozos sueltos quitados (${nf(Math.max(0,vq/tot*100),1)} % del volumen)`:"");
+  it.quitados=quit.length; it.cuerpos=keep.length;
+  return r;
+}
+// rotación (grados) que lleva el eje n (±x,±y,±z) a +Z
+const aZ={"+x":[0,-90,0],"-x":[0,90,0],"+y":[90,0,0],"-y":[-90,0,0],"+z":[0,0,0],"-z":[180,0,0]};
+const apoyar=m=>{const b=m.boundingBox();return m.translate([-(b.min[0]+b.max[0])/2,-(b.min[1]+b.max[1])/2,-b.min[2]]);};
+function tumbar(m){const b=m.boundingBox(),d=[0,1,2].map(i=>b.max[i]-b.min[i]),k=d.indexOf(Math.min(...d));
+  return k===0?m.rotate([0,90,0]):k===1?m.rotate([90,0,0]):m;}
+
+// Coloca piezas en filas (de la más honda a la menos), con 4 mm entre ellas; ancho máx. 200 mm
+function empaquetar(L){
+  const g=4,ancho=200,d=L.map((m,i)=>{const b=m.boundingBox();return{i,w:b.max[0]-b.min[0],h:b.max[1]-b.min[1],b};}).sort((a,b)=>b.h-a.h);
+  let x=0,y=0,fila=0;const pos=[];
+  for(const p of d){ if(x>0&&x+p.w>ancho){x=0;y+=fila+g;fila=0;} pos[p.i]=[x-p.b.min[0],y-p.b.min[1]]; x+=p.w+g; fila=Math.max(fila,p.h); }
+  let R=L.map((m,i)=>m.translate([pos[i][0],pos[i][1],0]));
+  let mn=[1e9,1e9],mx=[-1e9,-1e9];for(const m of R){const b=m.boundingBox();mn=[Math.min(mn[0],b.min[0]),Math.min(mn[1],b.min[1])];mx=[Math.max(mx[0],b.max[0]),Math.max(mx[1],b.max[1])];}
+  return R.map(m=>m.translate([-(mn[0]+mx[0])/2,-(mn[1]+mx[1])/2,0]));
+}
+async function calcular(){
+  const base=await malla(S.slug),it=items[S.slug],larg=Math.max(...it.dim);
+  let f=S.esc/100; if(S.mm){f=S.mm/larg;}
+  let m=base.scale([f,f,f]); if(S.lado==="i") m=m.mirror([1,0,0]);
+  let L=[];
+  const n=nombres(it);
+  if(S.desp==="sueltas"&&it.cuerpos>1){
+    const C=reg(m.decompose()); L=empaquetar(C.map(c=>apoyar(tumbar(c))));
+    return {P:L.map((x,i)=>({m:x,name:n.es+" · pieza "+(i+1),color:"#EFE6D2"})),f,n,sueltas:L.length};
+  }
+  if(S.corte==="no"){ L=[S.ori==="plano"?tumbar(m):m]; }
+  else{ const ax={x:0,y:1,z:2}[S.corte],b=m.boundingBox(),off=b.min[ax]+(b.max[ax]-b.min[ax])*S.pos/100,n=[0,0,0];n[ax]=1;
+    const [p,q]=m.splitByPlane(n,off);
+    if(!p.isEmpty()) L.push(p.rotate(aZ["+"+S.corte]));   // la cara de corte de p mira a -n → abajo
+    if(!q.isEmpty()) L.push(q.rotate(aZ["-"+S.corte])); }
+  L=L.map(apoyar);
+  // colocar una junto a otra: en X o en Y, lo que dé la huella más pequeña
+  if(L.length===2){const g=6,d=L.map(x=>{const b=x.boundingBox();return[b.max[0]-b.min[0],b.max[1]-b.min[1]];});
+    const enX=Math.max(d[0][0]+d[1][0]+g,d[0][1],d[1][1]),enY=Math.max(d[0][1]+d[1][1]+g,d[0][0],d[1][0]);
+    L=enX<=enY?[L[0].translate([-(d[1][0]+g)/2,0,0]),L[1].translate([(d[0][0]+g)/2,0,0])]
+              :[L[0].translate([0,-(d[1][1]+g)/2,0]),L[1].translate([0,(d[0][1]+g)/2,0])];}
+  if(S.base==="placa"){ await cargarFuente(); const r=conBase(L,n,S.corte!=="no");
+    const P=[{m:r.cuerpo,name:n.es+" con base",color:"#EFE6D2"}]; if(r.texto) P.push({m:r.texto,name:"Texto de la base",color:"#1E293B"});
+    return {P,f,n}; }
+  return {P:L.map((m,i)=>({m,name:n.es+(L.length>1?" "+(i+1):""),color:"#EFE6D2"})),f,n};
+}
+
+const mat=new T.MeshStandardMaterial({color:0xEFE6D2,roughness:.75,metalness:0}),matTxt=new T.MeshStandardMaterial({color:0x1E293B,roughness:.6});
+// los cálculos van en cola: uno no borra los sólidos del otro
+let cola=Promise.resolve(); const pintar=()=>cola=cola.then(pintar0,pintar0);
+async function pintar0(){
+  if(!S.slug) return; st("Calculando…"); limpiar();
+  try{
+    const {P,f,n,sueltas}=await calcular(); const sv=!!sueltas; piezas=P; 
+    grupo.clear();
+    let vol=0,mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
+    for(const {m,color} of P){const g=m.getMesh(),geo=new T.BufferGeometry();
+      geo.setAttribute("position",new T.BufferAttribute(g.vertProperties.slice(0),g.numProp===3?3:g.numProp));
+      geo.setIndex(new T.BufferAttribute(g.triVerts.slice(0),1)); geo.computeVertexNormals();
+      grupo.add(new T.Mesh(geo,color==="#EFE6D2"?mat:matTxt)); vol+=m.volume();
+      const b=m.boundingBox();for(let i=0;i<3;i++){mn[i]=Math.min(mn[i],b.min[i]);mx[i]=Math.max(mx[i],b.max[i]);}}
+    const d=mx.map((x,i)=>x-mn[i]),it=items[S.slug];
+    $("#sec-desp").hidden=!(it.cuerpos>1); $("#sec-corte").hidden=$("#sec-ori").hidden=$("#sec-base").hidden=sv;
+    if(it.cuerpos>1) $("#desp-txt").textContent=sv?`${sueltas} piezas separadas, tumbadas para imprimir con menos soportes. Se montan con pegamento.`:`El modelo tiene ${it.cuerpos} cuerpos que no se tocan (por ejemplo, huesos separados por cartílago). En su posición se imprimen juntos y necesitan soportes entre ellos.`;
+    $("#tnom").textContent=n.es; $("#tlat").textContent=n.la; if(S.txt===null) $("#txt").value=n.es;
+    const cabe=d[0]<=CAMA[0]&&d[1]<=CAMA[1]&&d[2]<=CAMA[2];
+    $("#info").innerHTML=`<b>${nf(d[0])} × ${nf(d[1])} × ${nf(d[2])} mm</b> · escala ${nf(f*100)} %<br>`+
+      `Volumen macizo: ${nf(vol/1000,1)} cm³ ≈ ${nf(vol/1000*1.24)} g de PLA al 100 % de relleno`+
+      (it.nota?"<br>"+it.nota:"")+
+      (S.slug==="corazon"&&f<.75?`<div class="an-aviso">Las ramas coronarias más finas miden unos 2 mm a tamaño real (${nf(2*f,1)} mm a esta escala): en FDM pueden romperse o no imprimirse; mejor en resina o a mayor tamaño.</div>`:"")+
+      (!sv&&S.corte!=="no"?"<br>2 mitades, con la cara de corte "+(S.base==="placa"?"sobre la base":"apoyada en la cama"):"")+
+      (!sv&&S.base==="placa"?"<br>Base de "+nf(B.grosor)+" mm"+(piezas.length>1?"; en el 3MF el texto va como pieza aparte para imprimirlo en otro color":""):"")+
+      (cabe?"":`<div class="an-aviso">No cabe en una cama de ${CAMA[0]}×${CAMA[1]}×${CAMA[2]} mm: reduce el tamaño o corta la pieza.</div>`);
+    if(!S.mm) $("#mm").value=Math.round(Math.max(...it.dim)*f);
+    const r=Math.max(...d,60); orb.target.set(0,0,d[2]/2);
+    $("#bstl").disabled=$("#b3mf").disabled=false; st("");
+  }catch(e){st(e.message||"No se pudo calcular el modelo.",true);}
+}
+function encuadrar(){const b=new T.Box3().setFromObject(grupo),s=b.getSize(new T.Vector3()),r=Math.max(s.x,s.y,s.z,80);
+  orb.target.copy(b.getCenter(new T.Vector3())); cam.position.set(orb.target.x+r*.9,orb.target.y-r*1.5,orb.target.z+r*.9);}
+
+// ---- controles ----
+const marcar=(cont,attr,val)=>$$(cont+" button").forEach(b=>b.setAttribute("aria-pressed",b.dataset[attr]===String(val)));
+$("#cat").onclick=async e=>{const b=e.target.closest("button");if(!b)return;S.slug=b.dataset.s;S.mm=null;S.txt=null;marcar("#cat","s",S.slug);await pintar();encuadrar();};
+$("#esc").onclick=async e=>{const b=e.target.closest("button");if(!b)return;S.esc=+b.dataset.e;S.mm=null;marcar("#esc","e",S.esc);await pintar();encuadrar();};
+$("#mm").onchange=async()=>{const v=+$("#mm").value;if(v>=10&&v<=600){S.mm=v;marcar("#esc","e",-1);await pintar();encuadrar();}};
+$("#lado").onclick=async e=>{const b=e.target.closest("button");if(!b)return;S.lado=b.dataset.l;marcar("#lado","l",S.lado);await pintar();};
+$("#corte").onclick=async e=>{const b=e.target.closest("button");if(!b)return;S.corte=b.dataset.c;marcar("#corte","c",S.corte);$("#posfila").hidden=S.corte==="no";await pintar();encuadrar();};
+$("#pos").oninput=()=>{$("#posv").textContent=$("#pos").value+" %";};
+$("#pos").onchange=async()=>{S.pos=+$("#pos").value;await pintar();};
+$("#base").onclick=async e=>{const b=e.target.closest("button");if(!b)return;S.base=b.dataset.b;marcar("#base","b",S.base);$("#basecfg").hidden=S.base==="no";if(S.base==="placa")st("Cargando la fuente…");await pintar();encuadrar();};
+$("#txt").onchange=async()=>{const v=$("#txt").value.trim();S.txt=v===nombres(items[S.slug]).es?null:v;await pintar();};
+$("#lat").onchange=async()=>{S.lat=$("#lat").checked;await pintar();};
+$("#relieve").onclick=async e=>{const b=e.target.closest("button");if(!b)return;S.rel=b.dataset.r;marcar("#relieve","r",S.rel);await pintar();};
+$("#desp").onclick=async e=>{const b=e.target.closest("button");if(!b)return;S.desp=b.dataset.d;marcar("#desp","d",S.desp);await pintar();encuadrar();};
+$("#ori").onclick=async e=>{const b=e.target.closest("button");if(!b)return;S.ori=b.dataset.o;marcar("#ori","o",S.ori);await pintar();encuadrar();};
+
+const suelto=()=>S.desp==="sueltas"&&items[S.slug]&&items[S.slug].cuerpos>1;
+function nombre(ext){const it=items[S.slug],l=Math.round(+$("#mm").value);if(suelto())return `${it.slug}${S.lado==="i"?"-izq":""}_${l}mm_piezas.${ext}`;return `${it.slug}${S.lado==="i"?"-izq":""}_${l}mm${S.corte!=="no"?"_corte-"+{x:"sagital",y:"frontal",z:"transversal"}[S.corte]:""}${S.base==="placa"?"_base":""}.${ext}`;}
+function bajar(datos,n,tipo){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([datos],{type:tipo}));a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+const crudo=m=>{const g=m.getMesh();return{v:g.vertProperties,t:g.triVerts};};
+// STL: una sola malla; base y texto se unen
+$("#bstl").onclick=()=>{const L=S.base==="placa"&&!suelto()?[crudo(MF.union(piezas.map(p=>p.m)))]:piezas.map(p=>crudo(p.m));bajar(stl(L),nombre("stl"),"model/stl");st("STL descargado.");};
+$("#b3mf").onclick=async()=>{const it=items[S.slug];
+  const L=piezas.map(p=>({...crudo(p.m),name:p.name+" · BodyParts3D CC BY 4.0",color:p.color}));
+  bajar(await mf3(L),nombre("3mf"),"model/3mf");st("3MF descargado.");};
+
+// primera estructura
+S.slug="vertebra-l3"; marcar("#cat","s",S.slug); await pintar(); encuadrar();
+</script>
+</body>
+</html>
