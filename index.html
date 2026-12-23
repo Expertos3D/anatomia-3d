@@ -115,6 +115,13 @@ body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-seri
 const CDN="https://cdn.jsdelivr.net/npm/",V3="three@0.187.0",VM="manifold-3d@4.0.0";
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const st=(t,e)=>{const x=$("#st");x.textContent=t||"";x.className="an-st"+(e?" err":"");};
+// avisos de arranque: sin conexión o sin WebGL la página no debe quedarse en «Cargando…»
+let arrancado=false;
+const msj=e=>{const m=String(e&&e.message||e||"");return /webgl/i.test(m)?"Tu navegador tiene desactivados los gráficos 3D (WebGL).":/fetch|import|network|load failed|http \d/i.test(m)?"No se han podido cargar los datos. Comprueba la conexión e inténtalo de nuevo.":m||"No se pudo calcular el modelo.";};
+const alArrancar=e=>{if(!arrancado)st(msj(e)+(/webgl/i.test(msj(e))?"":" Si sigue igual, recarga la página."),true);};
+addEventListener("error",e=>alArrancar(e.error||e));addEventListener("unhandledrejection",e=>alArrancar(e.reason));
+const panel=$(".an-panel");panel.inert=true;st("Cargando el generador…"); // los campos se activan cuando ya pueden cambiar el modelo
+const trae=async u=>{const r=await fetch(u);if(!r.ok)throw Error("http "+r.status);return r;};
 const nf=(x,d=0)=>(+x).toLocaleString("es-ES",{maximumFractionDigits:d,minimumFractionDigits:d});
 const CAMA=[220,220,250];
 const MODELOS=window.MODELOS||"https://cdn.jsdelivr.net/gh/Expertos3D/anatomia-3d-modelos@v1/modelos/"; // modelos: github.com/Expertos3D/anatomia-3d-modelos
@@ -125,8 +132,11 @@ const B={grosor:3,margen:6,radio:4,relieve:.8,grabado:.6,hundir:1,hundirCorte:.4
 let fuente=null,piezaTexto=null;
 async function cargarFuente(){ if(fuente) return fuente;
   const [{default:ot},buf]=await Promise.all([import(CDN+"opentype.js@1.3.4/dist/opentype.module.js"),
-    fetch(CDN+"@fontsource/inter@5.2.8/files/inter-latin-700-normal.woff").then(r=>r.arrayBuffer())]);
+    trae(CDN+"@fontsource/inter@5.2.8/files/inter-latin-700-normal.woff").then(r=>r.arrayBuffer())]);
   return fuente=ot.parse(buf); }
+// la fuente solo tiene letras latinas: lo que no existe en ella se omite y se avisa (si no, saldría un rectángulo)
+const raros=new Set(),soloFuente=t=>[...t.normalize("NFC")].map(c=>!c.trim()?" ":fuente.charToGlyphIndex(c)>0?c:(raros.add(c),"")).join("");
+const avisoRaros=()=>raros.size?`La fuente no tiene ${[...raros].map(c=>"«"+c.replace(/[<>&]/g,"")+"»").join(", ")}: se ha omitido. Usa letras latinas.`:"";
 // Texto → CrossSection (contornos de la fuente aplanados)
 function textoCS(txt,size){
   const p=fuente.getPath(txt,0,0,size),polys=[];let cur=null,x0=0,y0=0;
@@ -152,7 +162,7 @@ function nombres(it){let es=it.es,la=it.la; if(S.lado==="i") for(const [a,b] of 
 // Pone las piezas sobre una placa con texto delante. Devuelve {cuerpo, texto}
 function conBase(L,n,cortado){
   const lineas=[{t:(S.txt??n.es).trim(),k:1,min:B.letraMin}]; if(S.lat) lineas.push({t:n.la,k:.75,min:B.latMin});
-  const usar=lineas.filter(l=>l.t);
+  const usar=lineas.map(l=>({...l,t:soloFuente(l.t).trim()})).filter(l=>l.t);
   // piezas alargadas en Y: se giran 90° para que el lado largo quede junto al texto
   const hb=L.map(m=>m.boundingBox()),hx=Math.max(...hb.map(b=>b.max[0]))-Math.min(...hb.map(b=>b.min[0])),hy=Math.max(...hb.map(b=>b.max[1]))-Math.min(...hb.map(b=>b.min[1]));
   if(hy>hx*1.3) L=L.map(m=>m.rotate([0,0,90]));
@@ -215,14 +225,14 @@ new ResizeObserver(tam).observe(vista); tam();
 (function bucle(){orb.update();ren.render(escena,cam);requestAnimationFrame(bucle);})();
 
 // ---- catálogo ----
-cat=await (await fetch(MODELOS+"catalogo.json")).json();
+cat=await (await trae(MODELOS+"catalogo.json")).json();
 $("#cat").innerHTML=cat.map(g=>`<div class="an-grupo">${g.grupo}</div><div class="an-lista">${g.items.map(i=>(items[i.slug]=i,`<button data-s="${i.slug}" title="${i.la}">${i.es}</button>`)).join("")}</div>`).join("");
 
 async function malla(slug){
   if(cache[slug]) return cache[slug];
   const it=items[slug];
   if(it.partes) return cache[slug]=await unirPartes(slug,it);
-  const b=await (await fetch(MODELOS+""+slug+".bin")).arrayBuffer(),h=new Uint32Array(b,0,2);
+  const b=await (await trae(MODELOS+""+slug+".bin")).arrayBuffer(),h=new Uint32Array(b,0,2);
   const v=new Float32Array(b,8,h[0]*3),t=new Uint32Array(b,8+h[0]*12,h[1]*3);
   const m=new MF(new W.Mesh({numProp:3,vertProperties:v,triVerts:t}));
   if(m.status()!=="NoError") throw Error("La malla de "+slug+" no es cerrada.");
@@ -233,7 +243,7 @@ async function malla(slug){
 const MIN_TROZO=.002, SIMPL=.15, JUEGOS=new Set(["mano","pie","pelvis","caja-toracica"]); // fracción del volumen total; tolerancia en mm
 async function unirPartes(slug,it){
   st("Uniendo "+it.partes+" piezas…"); await new Promise(r=>setTimeout(r,20));
-  const b=await (await fetch(MODELOS+""+slug+".partes.bin")).arrayBuffer(),dv=new DataView(b);
+  const b=await (await trae(MODELOS+""+slug+".partes.bin")).arrayBuffer(),dv=new DataView(b);
   const n=dv.getUint32(0,true),P=[];let o=4;
   for(let i=0;i<n;i++){const nv=dv.getUint32(o,true),nt=dv.getUint32(o+4,true);o+=8;
     const v=new Float32Array(b.slice(o,o+nv*12));o+=nv*12;const t=new Uint32Array(b.slice(o,o+nt*12));o+=nt*12;
@@ -246,7 +256,9 @@ async function unirPartes(slug,it){
   const r0=keep.length>1?MF.union(keep):keep[0];
   // se simplifica con 0,15 mm de tolerancia (a tamaño real): el encéfalo pasa de ~385 000 a ~130 000 triángulos
   st("Simplificando la malla…"); await new Promise(r=>setTimeout(r,20));
-  const r=r0.simplify(SIMPL);
+  let r=r0.simplify(SIMPL);
+  {const Z=r.decompose();if(Z.length>keep.length){const ok=Z.filter(z=>z.volume()>.5);if(ok.length<Z.length){vivos=vivos.filter(x=>x!==r);r.delete();r=ok.length>1?MF.union(ok):ok[0];vivos=vivos.filter(x=>x!==r);} // motas sin volumen que deja la simplificación
+    Z.forEach(z=>{if(z!==r)z.delete();});}else Z.forEach(z=>z.delete());}
   vivos=vivos.filter(x=>x!==u&&x!==r0); u.delete(); r0.delete(); C.forEach(c=>{if(c!==r0)try{c.delete();}catch(e){}});
   it.nota=`${n} piezas unidas en ${keep.length} cuerpo${keep.length>1?"s":""}`+(quit.length?`; ${quit.length} trozos sueltos quitados (${nf(Math.max(0,vq/tot*100),1)} % del volumen)`:"");
   it.quitados=quit.length; it.cuerpos=keep.length;
@@ -296,9 +308,11 @@ async function calcular(){
 
 const mat=new T.MeshStandardMaterial({color:0xEFE6D2,roughness:.75,metalness:0}),matTxt=new T.MeshStandardMaterial({color:0x1E293B,roughness:.6});
 // los cálculos van en cola: uno no borra los sólidos del otro
-let cola=Promise.resolve(); const pintar=()=>cola=cola.then(pintar0,pintar0);
+// un solo cálculo a la vez; si algo cambia mientras tanto, se repite con lo último. pintar() termina cuando ya no queda nada pendiente
+let cola=null,otra=false;
+const pintar=()=>{otra=true;return cola??=(async()=>{try{while(otra){otra=false;await pintar0();}}finally{cola=null;}})();};
 async function pintar0(){
-  if(!S.slug) return; st("Calculando…"); limpiar();
+  if(!S.slug) return; st("Calculando…"); await new Promise(r=>setTimeout(r,20)); limpiar(); piezas=[]; raros.clear();
   try{
     const {P,f,n,sueltas}=await calcular(); const sv=!!sueltas; piezas=P;
     grupo.clear();
@@ -320,10 +334,11 @@ async function pintar0(){
       (!sv&&S.corte!=="no"?"<br>2 mitades, con la cara de corte "+(S.base==="placa"?"sobre la base":"apoyada en la cama"):"")+
       (!sv&&S.base==="placa"?"<br>Base de "+nf(B.grosor)+" mm"+(piezas.length>1?"; en el 3MF el texto va como pieza aparte para imprimirlo en otro color":""):"")+
       (cabe?"":`<div class="an-aviso">No cabe en una cama de ${CAMA[0]}×${CAMA[1]}×${CAMA[2]} mm: reduce el tamaño o corta la pieza.</div>`);
+    if(avisoRaros()) $("#info").insertAdjacentHTML("beforeend",`<div class="an-aviso">${avisoRaros()}</div>`);
     if(!S.mm) $("#mm").value=Math.round(Math.max(...it.dim)*f);
     const r=Math.max(...d,60); orb.target.set(0,0,d[2]/2);
     $("#bstl").disabled=$("#b3mf").disabled=false; st("");
-  }catch(e){st(e.message||"No se pudo calcular el modelo.",true);}
+  }catch(e){console.error(e);piezas=[];grupo.clear();$("#info").textContent="";$("#bstl").disabled=$("#b3mf").disabled=true;st(msj(e),true);}
 }
 function encuadrar(){const b=new T.Box3().setFromObject(grupo),s=b.getSize(new T.Vector3()),r=Math.max(s.x,s.y,s.z,80);
   orb.target.copy(b.getCenter(new T.Vector3())); cam.position.set(orb.target.x+r*.9,orb.target.y-r*1.5,orb.target.z+r*.9);
@@ -333,7 +348,8 @@ function encuadrar(){const b=new T.Box3().setFromObject(grupo),s=b.getSize(new T
 const marcar=(cont,attr,val)=>$$(cont+" button").forEach(b=>b.setAttribute("aria-pressed",b.dataset[attr]===String(val)));
 $("#cat").onclick=async e=>{const b=e.target.closest("button");if(!b)return;S.slug=b.dataset.s;S.mm=null;S.txt=null;marcar("#cat","s",S.slug);await pintar();encuadrar();};
 $("#esc").onclick=async e=>{const b=e.target.closest("button");if(!b)return;S.esc=+b.dataset.e;S.mm=null;marcar("#esc","e",S.esc);await pintar();encuadrar();};
-$("#mm").onchange=async()=>{const v=+$("#mm").value;if(v>=10&&v<=600){S.mm=v;marcar("#esc","e",-1);await pintar();encuadrar();}};
+const rango=(el,mn,mx,ant)=>{const v=parseFloat(String(el.value).replace(",","."));const r=Number.isFinite(v)?Math.min(mx,Math.max(mn,v)):ant;el.value=r;return {r,nota:Number.isFinite(v)&&r!==v?`Valor ajustado: se admite de ${nf(mn,mn%1?1:0)} a ${nf(mx,mx%1?1:0)}.`:""};};
+$("#mm").onchange=async()=>{const it=items[S.slug],{r,nota}=rango($("#mm"),10,600,S.mm||Math.round(Math.max(...it.dim)*S.esc/100));S.mm=r;marcar("#esc","e",-1);await pintar();encuadrar();if(nota)st(nota);};
 $("#lado").onclick=async e=>{const b=e.target.closest("button");if(!b)return;S.lado=b.dataset.l;marcar("#lado","l",S.lado);await pintar();};
 $("#corte").onclick=async e=>{const b=e.target.closest("button");if(!b)return;S.corte=b.dataset.c;marcar("#corte","c",S.corte);$("#posfila").hidden=S.corte==="no";await pintar();encuadrar();};
 $("#pos").oninput=()=>{$("#posv").textContent=$("#pos").value+" %";};
@@ -350,13 +366,16 @@ function nombre(ext){const it=items[S.slug],l=Math.round(+$("#mm").value);if(sue
 function bajar(datos,n,tipo){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([datos],{type:tipo}));a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
 const crudo=m=>{const g=m.getMesh();return{v:g.vertProperties,t:g.triVerts};};
 // STL: una sola malla; base y texto se unen
-$("#bstl").onclick=()=>{const L=S.base==="placa"&&!suelto()?[crudo(MF.union(piezas.map(p=>p.m)))]:piezas.map(p=>crudo(p.m));bajar(stl(L),nombre("stl"),"model/stl");st("STL descargado.");};
-$("#b3mf").onclick=async()=>{const it=items[S.slug];
+// descargar: primero se confirma lo que se está escribiendo y se espera al cálculo en marcha, para no guardar el modelo anterior
+const listo=async()=>{const a=document.activeElement;if(a&&a.tagName==="INPUT")a.blur();while(cola)await cola;return piezas.length>0;};
+const descarga=f=>async()=>{try{if(await listo())await f();}catch(e){console.error(e);st("No se pudo preparar el archivo: "+msj(e),true);}};
+$("#bstl").onclick=descarga(()=>{const L=S.base==="placa"&&!suelto()?[crudo(MF.union(piezas.map(p=>p.m)))]:piezas.map(p=>crudo(p.m));bajar(stl(L),nombre("stl"),"model/stl");st("STL descargado.");});
+$("#b3mf").onclick=descarga(async()=>{const it=items[S.slug];
   const L=piezas.map(p=>({...crudo(p.m),name:p.name+" · BodyParts3D CC BY 4.0",color:p.color}));
-  bajar(await mf3(L),nombre("3mf"),"model/3mf");st("3MF descargado.");};
+  bajar(await mf3(L),nombre("3mf"),"model/3mf");st("3MF descargado.");});
 
 // primera estructura
-S.slug="vertebra-l3"; marcar("#cat","s",S.slug); await pintar(); encuadrar();
+S.slug="vertebra-l3"; marcar("#cat","s",S.slug); await pintar(); encuadrar(); arrancado=true;panel.inert=false;
 </script>
 </body>
 </html>

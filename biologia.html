@@ -112,6 +112,13 @@ textarea{width:100%;min-height:64px;padding:7px;border:1px solid var(--linea);bo
 const CDN="https://cdn.jsdelivr.net/npm/",V3="three@0.187.0",VM="manifold-3d@4.0.0";
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const st=(t,e)=>{const x=$("#st");x.textContent=t||"";x.className="an-st"+(e?" err":"");};
+// avisos de arranque: sin conexión o sin WebGL la página no debe quedarse en «Cargando…»
+let arrancado=false;
+const msj=e=>{const m=String(e&&e.message||e||"");return /webgl/i.test(m)?"Tu navegador tiene desactivados los gráficos 3D (WebGL).":/fetch|import|network|load failed|http \d/i.test(m)?"No se han podido cargar los datos. Comprueba la conexión e inténtalo de nuevo.":m||"No se pudo calcular el modelo.";};
+const alArrancar=e=>{if(!arrancado)st(msj(e)+(/webgl/i.test(msj(e))?"":" Si sigue igual, recarga la página."),true);};
+addEventListener("error",e=>alArrancar(e.error||e));addEventListener("unhandledrejection",e=>alArrancar(e.reason));
+const panel=$(".an-panel");panel.inert=true;st("Cargando el generador…"); // los campos se activan cuando ya pueden cambiar el modelo
+const trae=async u=>{const r=await fetch(u);if(!r.ok)throw Error("http "+r.status);return r;};
 const nf=(x,d=0)=>(+x).toLocaleString("es-ES",{maximumFractionDigits:d,minimumFractionDigits:d});
 const CAMA=[220,220,250], D2R=Math.PI/180, REL=.8;
 const S={mod:"adn",seq:"ATGCGTACGTTAGCCATGAC",adnD:30,T:3,virD:70,esp:"si",vcor:"no",celD:90,base:"no",txt:null,det:true};
@@ -218,7 +225,7 @@ function virus(){
   const nc=pts.length,np=12;
   return {partes:out,det:`Cápside T = ${S.T} · ${nc} capsómeros`,plano:cortado&&S.vcor==="abajo",
     nota:`T = ${S.T}: ${60*S.T} proteínas en ${nc} capsómeros (${np} pentámeros y ${nc-np} hexámeros)`+(cortado?"; dentro, el genoma esquemático":""),
-    aviso:cortado?(S.vcor==="abajo"?"Se imprime con el corte sobre la cama, sin soportes; después se da la vuelta para ver el interior.":"Con el corte hacia arriba la cúpula queda abajo: necesita soportes."):(S.esp==="si"?"Se apoya en tres espículas: necesita soportes bajo la esfera.":"Necesita soportes bajo la esfera.")};
+    aviso:cortado?(S.vcor==="abajo"?S.esp==="si"?"Se imprime con el corte sobre la cama y después se da la vuelta para ver el interior. La cápside no necesita soportes; las puntas de las espículas más bajas sí: activa soportes solo desde la cama o elige «sin espículas».":"Se imprime con el corte sobre la cama, sin soportes; después se da la vuelta para ver el interior.":"Con el corte hacia arriba la cúpula queda abajo: necesita soportes."):(S.esp==="si"?"Se apoya en tres espículas: necesita soportes bajo la esfera.":"Necesita soportes bajo la esfera.")};
 }
 
 // ================= Células =================
@@ -288,8 +295,11 @@ function agrupar(org){const g=new Map();for(const o of org){if(!g.has(o.name))g.
 let fuente=null;
 async function cargarFuente(){ if(fuente) return fuente;
   const [{default:ot},buf]=await Promise.all([import(CDN+"opentype.js@1.3.4/dist/opentype.module.js"),
-    fetch(CDN+"@fontsource/inter@5.2.8/files/inter-latin-700-normal.woff").then(r=>r.arrayBuffer())]);
+    trae(CDN+"@fontsource/inter@5.2.8/files/inter-latin-700-normal.woff").then(r=>r.arrayBuffer())]);
   return fuente=ot.parse(buf); }
+// la fuente solo tiene letras latinas: lo que no existe en ella se omite y se avisa (si no, saldría un rectángulo)
+const raros=new Set(),soloFuente=t=>[...t.normalize("NFC")].map(c=>!c.trim()?" ":fuente.charToGlyphIndex(c)>0?c:(raros.add(c),"")).join("");
+const avisoRaros=()=>raros.size?`La fuente no tiene ${[...raros].map(c=>"«"+c.replace(/[<>&]/g,"")+"»").join(", ")}: se ha omitido. Usa letras latinas.`:"";
 function textoCS(txt,size){
   const p=fuente.getPath(txt,0,0,size),polys=[];let cur=null,x0=0,y0=0;const ad=(x,y)=>cur.push([x,-y]);
   for(const c of p.commands){
@@ -303,7 +313,7 @@ function textoCS(txt,size){
   return reg(new W.CrossSection(ok,"Positive"));}
 function rrect(w,d,r){const p=[],n=10;[[1,1,0],[-1,1,1],[-1,-1,2],[1,-1,3]].forEach(([sx,sy,q])=>{for(let i=0;i<=n;i++){const a=(q+i/n)*Math.PI/2;p.push([sx*(w/2-r)+r*Math.cos(a),sy*(d/2-r)+r*Math.sin(a)]);}});return reg(new W.CrossSection([p],"NonZero"));}
 function conBase(partes,txt,det,plano){
-  const lineas=[{t:txt,k:1,min:B.letraMin}];if(det)lineas.push({t:det,k:.7,min:B.detMin});const usar=lineas.filter(l=>l.t);
+  const lineas=[{t:txt,k:1,min:B.letraMin}];if(det)lineas.push({t:det,k:.7,min:B.detMin});const usar=lineas.map(l=>({...l,t:soloFuente(l.t).trim()})).filter(l=>l.t);
   let mn=[1e9,1e9],mx=[-1e9,-1e9];for(const {m} of partes){const b=m.boundingBox();mn=[Math.min(mn[0],b.min[0]),Math.min(mn[1],b.min[1])];mx=[Math.max(mx[0],b.max[0]),Math.max(mx[1],b.max[1])];}
   const fw=mx[0]-mn[0],fd=mx[1]-mn[1],adv=usar.map(l=>fuente.getAdvanceWidth(l.t,1));
   const s0=Math.min(B.letraMax,Math.max(B.letraMin,fw/(adv[0]||1))),tam=usar.map(l=>Math.max(l.k*s0,l.min)),anchoTxt=Math.max(0,...usar.map((l,i)=>adv[i]*tam[i]));
@@ -346,9 +356,11 @@ async function calcular(){
   if(S.base==="placa"){await cargarFuente();P=conBase(P,(S.txt??nom.es).trim(),S.det?g.det:"",g.plano);}
   return {P,g,nom};}
 const mats=new Map(),mat=c=>{if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:new T.Color(c),roughness:.7,metalness:0}));return mats.get(c);};
-let cola=Promise.resolve();const pintar=()=>cola=cola.then(pintar0,pintar0);
+// un solo cálculo a la vez; si algo cambia mientras tanto, se repite con lo último. pintar() termina cuando ya no queda nada pendiente
+let cola=null,otra=false;
+const pintar=()=>{otra=true;return cola??=(async()=>{try{while(otra){otra=false;await pintar0();}}finally{cola=null;}})();};
 async function pintar0(){
-  st("Calculando…");await new Promise(r=>setTimeout(r,20));limpiar();
+  st("Calculando…");await new Promise(r=>setTimeout(r,20));limpiar();piezas=[];raros.clear();
   try{
     const t0=performance.now(),{P,g,nom}=await calcular();piezas=P;
     grupo.clear();let vol=0,mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
@@ -359,9 +371,10 @@ async function pintar0(){
     $("#tnom").textContent=nom.es;$("#tlat").textContent=nom.la;if(S.txt===null)$("#txt").value=nom.es;$("#detv").textContent=g.det;
     $("#info").innerHTML=`<b>${nf(d[0])} × ${nf(d[1])} × ${nf(d[2])} mm</b><br>Volumen: ${nf(vol/1000,1)} cm³ ≈ ${nf(vol/1000*1.24)} g de PLA al 100 %<br>${g.nota}`+
       `<div class="an-aviso">${g.aviso}</div>`+(cabe?"":`<div class="an-aviso">No cabe en una cama de ${CAMA.join("×")} mm: reduce el tamaño.</div>`);
+    if(avisoRaros())$("#info").insertAdjacentHTML("beforeend",`<div class="an-aviso">${avisoRaros()}</div>`);
     const vistos=new Set();$("#ley").innerHTML=P.filter(o=>!vistos.has(o.name)&&vistos.add(o.name)).map(o=>`<span><i style="background:${o.color}"></i>${o.name}</span>`).join("");
     $("#bstl").disabled=$("#b3mf").disabled=false;st("");
-  }catch(e){console.error(e);st(e.message||"No se pudo calcular el modelo.",true);}
+  }catch(e){console.error(e);piezas=[];grupo.clear();$("#info").textContent="";$("#ley").textContent="";$("#bstl").disabled=$("#b3mf").disabled=true;st(msj(e),true);}
 }
 
 // ================= controles =================
@@ -371,20 +384,24 @@ const verSecs=()=>$$("[data-de]").forEach(s=>s.hidden=!s.dataset.de.split(" ").i
 seg("#mod","m",v=>{S.mod=v;S.txt=null;verSecs();},true);
 seg("#vt","t",v=>S.T=+v);seg("#vesp","e",v=>S.esp=v);seg("#vcor","c",v=>S.vcor=v,true);
 seg("#base","b",v=>{S.base=v;$("#basecfg").hidden=v==="no";},true);
-const numero=(sel,k,lo,hi)=>$(sel).onchange=async()=>{const v=+$(sel).value;if(v>=lo&&v<=hi){S[k]=v;await pintar();encuadrar();}else $(sel).value=S[k];};
+const rango=(el,mn,mx,ant)=>{const v=parseFloat(String(el.value).replace(",","."));const r=Number.isFinite(v)?Math.min(mx,Math.max(mn,v)):ant;el.value=r;return {r,nota:Number.isFinite(v)&&r!==v?`Valor ajustado: se admite de ${nf(mn,mn%1?1:0)} a ${nf(mx,mx%1?1:0)}.`:""};};
+const numero=(sel,k,lo,hi)=>$(sel).onchange=async()=>{const {r,nota}=rango($(sel),lo,hi,S[k]);S[k]=r;await pintar();encuadrar();if(nota)st(nota);};
 numero("#adn-d","adnD",15,60);numero("#vir-d","virD",30,160);numero("#cel-d","celD",40,200);
 function infoSeq(){const s=S.seq;$("#seqinfo").textContent=`${s.length} pares (4–60). Hebra complementaria 3'→5': ${[...s].map(c=>COMP[c]).join("")}`;}
-$("#seq").onchange=async()=>{const s=limpiaSeq($("#seq").value);if(s.length<4){st("La secuencia necesita al menos 4 bases (A, C, G, T).",true);return;}S.seq=s;$("#seq").value=s;infoSeq();await pintar();encuadrar();};
+$("#seq").onchange=async()=>{const s=limpiaSeq($("#seq").value);if(s.length<4){$("#seq").value=S.seq;st("La secuencia necesita al menos 4 bases (A, C, G, T): se mantiene la anterior.",true);return;}S.seq=s;$("#seq").value=s;infoSeq();await pintar();encuadrar();};
 $("#txt").onchange=async()=>{const v=$("#txt").value.trim();S.txt=v===NOM[S.mod].es?null:v;await pintar();};
 $("#det").onchange=async()=>{S.det=$("#det").checked;await pintar();};
 function nombre(ext){const x={adn:`adn-${S.seq.length}pb_${S.adnD}mm`,virus:`virus-T${S.T}_${S.virD}mm${S.vcor!=="no"?"_corte":""}`,animal:`celula-animal_${S.celD}mm`,vegetal:`celula-vegetal_${S.celD}mm`}[S.mod];return `${x}${S.base==="placa"?"_base":""}.${ext}`;}
 function bajar(datos,n,tipo){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([datos],{type:tipo}));a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
 const crudo=m=>{const g=m.getMesh();return{v:g.vertProperties,t:g.triVerts};};
 // STL: todas las piezas unidas en un cuerpo (los orgánulos asoman en relieve); 3MF: una pieza por color
-$("#bstl").onclick=()=>{const u=MF.union(piezas.map(p=>p.m));bajar(stl([crudo(u)],"EXPERTOS3D biologia 3D - modelo esquematico"),nombre("stl"),"model/stl");st("STL descargado.");};
-$("#b3mf").onclick=async()=>{bajar(await mf3(piezas.map(p=>({...crudo(p.m),name:p.name,color:p.color})),"EXPERTOS3D biología 3D"),nombre("3mf"),"model/3mf");st("3MF descargado: "+piezas.length+" piezas, cada una en su color.");};
+// descargar: primero se confirma lo que se está escribiendo y se espera al cálculo en marcha, para no guardar el modelo anterior
+const listo=async()=>{const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName))a.blur();while(cola)await cola;return piezas.length>0;};
+const descarga=f=>async()=>{try{if(await listo())await f();}catch(e){console.error(e);st("No se pudo preparar el archivo: "+msj(e),true);}};
+$("#bstl").onclick=descarga(()=>{const u=MF.union(piezas.map(p=>p.m));bajar(stl([crudo(u)],"EXPERTOS3D biologia 3D - modelo esquematico"),nombre("stl"),"model/stl");st("STL descargado.");});
+$("#b3mf").onclick=descarga(async()=>{bajar(await mf3(piezas.map(p=>({...crudo(p.m),name:p.name,color:p.color})),"EXPERTOS3D biología 3D"),nombre("3mf"),"model/3mf");st("3MF descargado: "+piezas.length+" piezas, cada una en su color.");});
 
-verSecs();infoSeq();await pintar();encuadrar();
+verSecs();infoSeq();await pintar();encuadrar();arrancado=true;panel.inert=false;
 </script>
 </body>
 </html>
