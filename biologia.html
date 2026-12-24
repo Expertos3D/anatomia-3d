@@ -48,6 +48,25 @@ textarea{width:100%;min-height:64px;padding:7px;border:1px solid var(--linea);bo
 .an-pie{font-size:12px;color:var(--gris);margin-top:18px}
 [hidden]{display:none!important}
 @media(max-width:820px){.an{grid-template-columns:1fr;grid-template-rows:auto 1fr}.an-vista{order:-1;position:sticky;top:0;z-index:2;height:44vh;border-bottom:1px solid var(--linea)}.an-panel{max-height:none;border-right:0}.an-titulo{top:8px}.an-titulo b{font-size:16px}}
+/* cartel de carga sobre el visor: al abrir sale enseguida; después, solo si el cálculo dura más de un instante */
+.an-carga{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(248,250,252,.88);pointer-events:none;animation:an-sale .2s .35s both}
+.an-carga[hidden]{display:none}
+.an-carga.ya{animation:none}
+.an-carga-c{width:min(380px,100%);text-align:center}
+.an-carga b{display:block;font-size:18px;line-height:1.3}
+.an-barra{position:relative;height:12px;border-radius:99px;background:#D5DEEA;overflow:hidden;margin:14px 0 12px}
+.an-barra i{position:absolute;inset:0 auto 0 0;width:5%;border-radius:99px;background:var(--azul);overflow:hidden;transition:width .35s}
+.an-barra i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.65),transparent);animation:an-brilla 1.2s linear infinite}
+.an-carga.sinfin .an-barra i{width:35%;transition:none;animation:an-vaiven 1.3s ease-in-out infinite alternate}
+.an-carga p{margin:0 0 4px;font-size:15px}
+.an-carga p+p{font-size:14px;color:var(--gris)}
+.an-carga button{pointer-events:auto;margin-top:12px;border:0;border-radius:10px;padding:11px 18px;font:inherit;font-weight:600;background:var(--azul);color:#fff;cursor:pointer}
+.an-carga button[hidden]{display:none}
+.an-carga.err b{color:#B91C1C}.an-carga.err .an-barra{display:none}.an-carga.err b{margin-bottom:8px}
+@keyframes an-sale{from{opacity:0}to{opacity:1}}
+@keyframes an-brilla{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@keyframes an-vaiven{from{transform:translateX(0)}to{transform:translateX(186%)}}
+@media(prefers-reduced-motion:reduce){.an-barra i::after{animation:none}.an-carga.sinfin .an-barra i{animation-duration:4s}}
 </style>
 </head>
 <body>
@@ -104,6 +123,7 @@ textarea{width:100%;min-height:64px;padding:7px;border:1px solid var(--linea);bo
  </aside>
  <main class="an-vista" id="vista">
   <div class="an-titulo"><b id="tnom"></b><i id="tlat"></i></div>
+  <div class="an-carga ya" id="carga"><div class="an-carga-c"><b id="cgt">Cargando el generador de biología</b><div class="an-barra"><i id="cgb"></i></div><p id="cgp">Paso 1 de 2: programa 3D</p><p id="cgs">Suele tardar unos segundos.</p><button type="button" id="cgr" hidden>Volver a intentarlo</button></div></div>
  </main>
 </div>
 
@@ -115,9 +135,22 @@ const st=(t,e)=>{const x=$("#st");x.textContent=t||"";x.className="an-st"+(e?" e
 // avisos de arranque: sin conexión o sin WebGL la página no debe quedarse en «Cargando…»
 let arrancado=false;
 const msj=e=>{const m=String(e&&e.message||e||"");return /webgl/i.test(m)?"Tu navegador tiene desactivados los gráficos 3D (WebGL).":/fetch|import|network|load failed|http \d/i.test(m)?"No se han podido cargar los datos. Comprueba la conexión e inténtalo de nuevo.":m||"No se pudo calcular el modelo.";};
-const alArrancar=e=>{if(!arrancado)st(msj(e)+(/webgl/i.test(msj(e))?"":" Si sigue igual, recarga la página."),true);};
+const alArrancar=e=>{if(!arrancado){if(/ResizeObserver/.test(e&&e.message||e||""))return;const t=msj(e)+(/webgl/i.test(msj(e))?"":" Si sigue igual, recarga la página.");st(t,true);carga.mal(t);}};
+const deRed=e=>/fetch|import|network|load failed|http \d/i.test(String(e&&e.message||e||""));
 addEventListener("error",e=>alArrancar(e.error||e));addEventListener("unhandledrejection",e=>alArrancar(e.reason));
 const panel=$(".an-panel");panel.inert=true;st("Cargando el generador…"); // los campos se activan cuando ya pueden cambiar el modelo
+/* cartel de carga: al abrir, pasos con barra y segundos; después, solo si el cálculo se alarga */
+const carga={prog:0,mod:1,t0:Date.now(),reloj:0,red:true,pesa:false,
+  pinta(){const s=Math.round((Date.now()-this.t0)/1000),x=$("#carga");if(x.classList.contains("err"))return;
+    if(!arrancado){$("#cgb").style.width=(this.prog>=1&&this.mod>=1?92:5+80*this.prog)+"%";
+      $("#cgp").textContent=this.prog<1?"Paso 1 de 2: programa 3D":"Paso 2 de 2: montando el modelo";}
+    else $("#cgp").textContent=this.nota||"";
+    $("#cgs").textContent=this.pesa?"Tiene muchas piezas: en un móvil puede tardar medio minuto. Mientras tanto la página no responde, no hace falta recargar.":s<4?"Suele tardar unos segundos.":!this.red?`Han pasado ${s} s. El cálculo sigue en marcha; en un móvil tarda más.`:s<15?`Han pasado ${s} s. Con una conexión lenta puede tardar unos 15 s.`:s<45?`Han pasado ${s} s. La conexión va lenta: espera un poco, no hace falta recargar.`:`Han pasado ${s} s. Tarda más de lo normal: puedes esperar o recargar la página.`;},
+  abre(){const x=$("#carga");x.className="an-carga"+(arrancado?" sinfin":" ya");x.hidden=false;$("#cgr").hidden=true;$("#cgb").style.width="";this.nota="";this.red=!arrancado;this.pesa=false;
+    if(arrancado){this.t0=Date.now();$("#cgt").textContent="Calculando el modelo";}this.pinta();clearInterval(this.reloj);this.reloj=setInterval(()=>this.pinta(),500);},
+  cierra(){clearInterval(this.reloj);$("#carga").hidden=true;},
+  mal(t,otra){clearInterval(this.reloj);const x=$("#carga");x.hidden=false;x.className="an-carga ya err";$("#cgt").textContent="No se ha podido cargar";$("#cgp").textContent=t;$("#cgs").textContent="";$("#cgr").hidden=!otra;}};
+carga.abre();
 const trae=async u=>{const r=await fetch(u);if(!r.ok)throw Error("http "+r.status);return r;};
 const nf=(x,d=0)=>(+x).toLocaleString("es-ES",{maximumFractionDigits:d,minimumFractionDigits:d});
 const CAMA=[220,220,250], D2R=Math.PI/180, REL=.8;
@@ -127,8 +160,9 @@ const NOM={adn:{es:"ADN",la:"Ácido desoxirribonucleico (forma B)"},virus:{es:"V
 const B={grosor:3,margen:6,radio:4,relieve:.8,hundir:1,hundirPlano:.4,letraMax:8,letraMin:4,detMin:3.5};
 
 // ---- librerías ----
-const [T,oc,mm]=await Promise.all([import(CDN+V3+"/+esm"),import(CDN+V3+"/examples/jsm/controls/OrbitControls.js/+esm"),import(CDN+VM+"/manifold.js")]);
-const W=await mm.default({locateFile:()=>CDN+VM+"/manifold.wasm"}); W.setup(); const MF=W.Manifold;
+const lib=p=>p.then(x=>{carga.prog=Math.min(.99,carga.prog+.25);return x;});
+const [T,oc,mm]=await Promise.all([lib(import(CDN+V3+"/+esm")),lib(import(CDN+V3+"/examples/jsm/controls/OrbitControls.js/+esm")),lib(import(CDN+VM+"/manifold.js"))]);
+const W=await mm.default({locateFile:()=>CDN+VM+"/manifold.wasm"});carga.prog=1; W.setup(); const MF=W.Manifold;
 // Memoria WASM: todo sólido creado en un cálculo se apunta en «vivos» y se borra al empezar el siguiente
 let vivos=[]; const reg=x=>{if(Array.isArray(x))x.forEach(reg);else if(x&&x.delete)vivos.push(x);return x;};
 const envolver=(o,ns)=>ns.forEach(n=>{const f=o[n];if(typeof f==="function")o[n]=function(...a){return reg(f.apply(this,a));};});
@@ -360,7 +394,7 @@ const mats=new Map(),mat=c=>{if(!mats.has(c))mats.set(c,new T.MeshStandardMateri
 let cola=null,otra=false;
 const pintar=()=>{otra=true;return cola??=(async()=>{try{while(otra){otra=false;await pintar0();}}finally{cola=null;}})();};
 async function pintar0(){
-  st("Calculando…");await new Promise(r=>setTimeout(r,20));limpiar();piezas=[];raros.clear();
+  st("Calculando…");carga.abre();await new Promise(r=>{requestAnimationFrame(()=>setTimeout(r));setTimeout(r,80);});limpiar();piezas=[];raros.clear();
   try{
     const t0=performance.now(),{P,g,nom}=await calcular();piezas=P;
     grupo.clear();let vol=0,mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
@@ -373,8 +407,8 @@ async function pintar0(){
       `<div class="an-aviso">${g.aviso}</div>`+(cabe?"":`<div class="an-aviso">No cabe en una cama de ${CAMA.join("×")} mm: reduce el tamaño.</div>`);
     if(avisoRaros())$("#info").insertAdjacentHTML("beforeend",`<div class="an-aviso">${avisoRaros()}</div>`);
     const vistos=new Set();$("#ley").innerHTML=P.filter(o=>!vistos.has(o.name)&&vistos.add(o.name)).map(o=>`<span><i style="background:${o.color}"></i>${o.name}</span>`).join("");
-    $("#bstl").disabled=$("#b3mf").disabled=false;st("");
-  }catch(e){console.error(e);piezas=[];grupo.clear();$("#info").textContent="";$("#ley").textContent="";$("#bstl").disabled=$("#b3mf").disabled=true;st(msj(e),true);}
+    $("#bstl").disabled=$("#b3mf").disabled=false;st("");carga.cierra();
+  }catch(e){console.error(e);piezas=[];grupo.clear();$("#info").textContent="";$("#ley").textContent="";$("#bstl").disabled=$("#b3mf").disabled=true;if(deRed(e))carga.mal(msj(e),true);else carga.cierra();st(msj(e),true);}
 }
 
 // ================= controles =================
@@ -401,6 +435,7 @@ const descarga=f=>async()=>{try{if(await listo())await f();}catch(e){console.err
 $("#bstl").onclick=descarga(()=>{const u=MF.union(piezas.map(p=>p.m));bajar(stl([crudo(u)],"EXPERTOS3D biologia 3D - modelo esquematico"),nombre("stl"),"model/stl");st("STL descargado.");});
 $("#b3mf").onclick=descarga(async()=>{bajar(await mf3(piezas.map(p=>({...crudo(p.m),name:p.name,color:p.color})),"EXPERTOS3D biología 3D"),nombre("3mf"),"model/3mf");st("3MF descargado: "+piezas.length+" piezas, cada una en su color.");});
 
+$("#cgr").onclick=async()=>{await pintar();encuadrar();};
 verSecs();infoSeq();await pintar();encuadrar();arrancado=true;panel.inert=false;
 </script>
 </body>
